@@ -19,6 +19,8 @@ PROVIDERS = {  # name: (base_url, env var with the key, model id)
 # Errors that mean "this provider is unavailable right now", so the other one should be tried.
 # A 400 (bad request) is not here: the same request would fail on the other provider too.
 FALLBACK_ON = (openai.APITimeoutError, openai.APIConnectionError, openai.RateLimitError, openai.InternalServerError)
+# Gemini is the last resort, and its free tier often answers 503 "overloaded" for a few seconds.
+RETRY_WAITS_S = (2, 4)
 
 
 @dataclass
@@ -57,7 +59,13 @@ def chat(messages: list, tools: list | None = None, provider: str = "auto", **ex
     try:
         return _call("groq", messages, tools, **extra)
     except FALLBACK_ON:
-        return _call("gemini", messages, tools, **extra)
+        for wait in (*RETRY_WAITS_S, None):
+            try:
+                return _call("gemini", messages, tools, **extra)
+            except openai.InternalServerError:  # 5xx only: a timeout or a 400 is not retried
+                if wait is None:
+                    raise
+                time.sleep(wait)
 
 
 def ask_json(prompt: str, provider: str = "auto") -> str:
