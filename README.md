@@ -1,5 +1,7 @@
 # Munshi
 
+[![tests](https://github.com/puravbhatt0504/munshi/actions/workflows/tests.yml/badge.svg)](https://github.com/puravbhatt0504/munshi/actions/workflows/tests.yml)
+
 A tool-calling AI agent for office operations: leave, tasks, and PO-vs-invoice checks. *Munshi* is Hindi for the office clerk who kept attendance and accounts.
 
 **The design rule:** the LLM picks tools and fills in arguments. Code decides who is asking, what they may do, and whether the money matches.
