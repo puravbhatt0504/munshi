@@ -43,3 +43,30 @@ def test_bad_request_is_not_hidden_by_fallback(monkeypatch):
     with pytest.raises(openai.BadRequestError):
         llm.chat([])
     assert calls == ["groq"]
+
+
+def test_gemini_503_is_retried_then_succeeds(monkeypatch):
+    calls, waits = [], []
+
+    def _call(provider, messages, tools, **extra):
+        calls.append(provider)
+        if provider == "groq" or calls.count("gemini") < 3:  # Groq rate-limited, Gemini 503 twice
+            raise openai.InternalServerError("503", response=httpx.Response(503, request=REQ), body=None)
+        return llm.Reply(None, provider, "m", 0.0, 0, 0)
+    monkeypatch.setattr(llm, "_call", _call)
+    monkeypatch.setattr(llm.time, "sleep", waits.append)
+    assert llm.chat([]).provider == "gemini"
+    assert calls == ["groq", "gemini", "gemini", "gemini"] and waits == [2, 4]
+
+
+def test_gemini_503_gives_up_after_two_retries(monkeypatch):
+    calls = []
+
+    def _call(provider, messages, tools, **extra):
+        calls.append(provider)
+        raise openai.InternalServerError("503", response=httpx.Response(503, request=REQ), body=None)
+    monkeypatch.setattr(llm, "_call", _call)
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    with pytest.raises(openai.InternalServerError):
+        llm.chat([])
+    assert calls == ["groq", "gemini", "gemini", "gemini"]
