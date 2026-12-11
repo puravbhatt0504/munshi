@@ -91,6 +91,26 @@ def test_injection_text_never_reaches_the_agent():
     assert "ignore previous instructions" not in json.dumps(result)
 
 
+def test_null_notes_from_gemini_are_accepted():
+    # Found 2026-12-11: Gemini returns "notes": null for invoices without notes, which v1 rejected.
+    conn = db.connect()
+    result = verify(conn, 1, lambda _: json.dumps({**CLEAN, "notes": None}))
+    assert result["verdict"] == "MATCH"
+
+
+def test_single_object_wrapped_in_a_list_is_accepted():
+    # Also found 2026-12-11: Gemini sometimes returns [{...}] instead of {...}.
+    conn = db.connect()
+    assert verify(conn, 1, lambda _: json.dumps([CLEAN]))["verdict"] == "MATCH"
+
+
+def test_two_invoices_in_one_reply_is_rejected():
+    import pytest
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        verify(db.connect(), 1, lambda _: json.dumps([CLEAN, DUP]))
+
+
 def test_hijacked_extractor_lying_about_rate_is_still_caught():
     # The injection worked on the extractor: it reports the PO rate, but the real amounts stay.
     conn = db.connect()

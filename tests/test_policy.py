@@ -151,5 +151,20 @@ def test_only_finance_can_check_invoices():
     assert authorize(as_user("imran"), "check_invoice_against_po", args("check_invoice_against_po", invoice_id=1)) is None
 
 
+def test_list_invoices_is_finance_only_and_never_shows_raw_text():
+    a = args("list_invoices")
+    assert authorize(as_user("asha"), "list_invoices", a) == "list_invoices requires role finance"
+    out = run(as_user("imran"), "list_invoices")
+    assert [(i["invoice_id"], i["invoice_no"], i["vendor"]) for i in out["invoices"]] == [
+        (1, "INV-1001", "Sharma Stationers"), (2, "INV-2001", "Delhi IT Services"), (3, "INV-1001", "Sharma Stationers")]
+    assert "ignore previous instructions" not in str(out)
+
+
+def test_approval_hint_only_on_data_changing_tools():
+    for s in tool_schemas():
+        name, desc = s["function"]["name"], s["function"]["description"]
+        assert ("Confirm button" in desc) == TOOLS[name].requires_approval, name
+
+
 def test_unknown_tool():
     assert authorize(as_user("rohan"), "pay_invoice", None) == "unknown tool pay_invoice"
