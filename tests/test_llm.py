@@ -7,6 +7,14 @@ from munshi import llm
 REQ = httpx.Request("POST", "https://example.invalid")
 
 
+@pytest.fixture(autouse=True)
+def keys(monkeypatch):
+    """Groq and Gemini configured, OpenRouter not, unless a test sets it. Values are dummies: _call is faked."""
+    monkeypatch.setenv("GROQ_API_KEY", "x")
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+
+
 def fake_call(fail_groq_with):
     calls = []
 
@@ -70,3 +78,25 @@ def test_gemini_503_gives_up_after_two_retries(monkeypatch):
     with pytest.raises(openai.InternalServerError):
         llm.chat([])
     assert calls == ["groq", "gemini", "gemini", "gemini"]
+
+
+def test_openrouter_sits_between_groq_and_gemini_when_its_key_is_set(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    calls = []
+
+    def _call(provider, messages, tools, **extra):
+        calls.append(provider)
+        if provider != "gemini":  # Groq and OpenRouter both rate-limited
+            raise openai.RateLimitError("429", response=httpx.Response(429, request=REQ), body=None)
+        return llm.Reply(None, provider, "m", 0.0, 0, 0)
+    monkeypatch.setattr(llm, "_call", _call)
+    assert llm.chat([]).provider == "gemini"
+    assert calls == ["groq", "openrouter", "gemini"]
+
+
+def test_openrouter_answers_when_groq_is_down(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    _call, calls = fake_call(openai.APITimeoutError(request=REQ))
+    monkeypatch.setattr(llm, "_call", _call)
+    assert llm.chat([]).provider == "openrouter"
+    assert calls == ["groq", "openrouter"]
