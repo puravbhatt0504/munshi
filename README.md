@@ -4,6 +4,8 @@
 
 A tool-calling AI agent for office operations: leave, tasks, and PO-vs-invoice checks. *Munshi* is Hindi for the office clerk who kept attendance and accounts.
 
+**Live demo: [munshi-3n0y.onrender.com](https://munshi-3n0y.onrender.com)**. Free hosting: the first load after a quiet spell can take up to a minute, and the demo company resets on restart.
+
 **The design rule:** the LLM picks tools and fills in arguments. Code decides who is asking, what they may do, and whether the money matches.
 
 Built as a portfolio project to learn tool-calling agents properly. It's Python and SQLite with about 1,300 lines of code, 84 tests, an eval run on two LLM providers, and an MCP server.

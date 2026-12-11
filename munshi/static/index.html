@@ -3,142 +3,525 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Munshi</title>
+<title>Munshi · office ops agent</title>
+<meta name="description" content="A tool-calling AI agent for leave, tasks and invoice checks. The model proposes; code decides.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230f6b4f'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23f6f3ec' font-family='serif'%3E%E0%A4%AE%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <style>
-  :root { --ink: #1f2328; --muted: #656d76; --line: #d0d7de; --bg: #f6f8fa; --accent: #0b6e4f; --deny: #b42318; }
+  :root {
+    --paper: #f6f3ec; --surface: #fffdf8; --sunk: #efeadf;
+    --ink: #1c1b17; --ink-2: #3d3a33; --muted: #6f6a60; --line: #e3dccd; --line-2: #d6cdb9;
+    --accent: #0f6b4f; --accent-ink: #0b5440; --accent-soft: #e2eee7;
+    --warn: #9a5b06; --warn-soft: #fbf0d9; --deny: #a3321f; --deny-soft: #f8e4de;
+    --shadow: 0 1px 2px rgba(64, 48, 20, .06), 0 10px 28px -14px rgba(64, 48, 20, .22);
+    --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --serif: "Instrument Serif", ui-serif, Georgia, serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
-  header { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: #fff; border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 18px; margin: 0 auto 0 0; }
-  header small { color: var(--muted); font-weight: normal; }
-  main { flex: 1; display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
-  #chat { display: flex; flex-direction: column; min-height: 0; }
-  #log { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
-  .msg { max-width: 75%; padding: 8px 12px; border-radius: 10px; white-space: pre-wrap; }
-  .you { align-self: flex-end; background: var(--accent); color: #fff; }
-  .munshi { align-self: flex-start; background: #fff; border: 1px solid var(--line); }
-  .sys { align-self: center; color: var(--muted); font-size: 13px; }
-  #approval { display: none; margin: 0 20px 10px; padding: 12px; border: 1px solid #d4a72c; background: #fff8c5; border-radius: 8px; }
-  #approval code { display: block; margin: 6px 0 10px; font-size: 13px; word-break: break-word; }
-  form { display: flex; gap: 8px; padding: 12px 20px; background: #fff; border-top: 1px solid var(--line); }
-  input[type=text] { flex: 1; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-  button, select { padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button:disabled, input:disabled { opacity: .5; cursor: not-allowed; }
-  aside { border-left: 1px solid var(--line); background: #fff; display: flex; flex-direction: column; min-height: 0; }
-  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-  #trace { flex: 1; overflow-y: auto; padding: 8px 16px; font: 12px/1.5 ui-monospace, monospace; }
-  #trace div { padding: 3px 0; border-bottom: 1px dashed #eaeef2; word-break: break-word; }
-  .t-executed { color: var(--accent); } .t-denied, .t-invalid { color: var(--deny); } .t-needs_approval { color: #9a6700; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; font: 15px/1.55 var(--sans); color: var(--ink); background: var(--paper);
+    display: flex; flex-direction: column; min-height: 100dvh; -webkit-font-smoothing: antialiased;
+  }
+  /* paper grain */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50; opacity: .045;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+
+  /* header */
+  header {
+    display: flex; align-items: center; gap: 14px; padding: 12px clamp(16px, 3vw, 28px);
+    border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 10;
+  }
+  .mark {
+    width: 36px; height: 36px; border-radius: 11px; background: var(--accent); color: var(--paper);
+    display: grid; place-items: center; font: 22px/1 var(--serif); box-shadow: inset 0 -2px 0 rgba(0,0,0,.18);
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+  .brand h1 { font: 400 28px/1 var(--serif); letter-spacing: -.01em; margin: 0; }
+  .brand span { color: var(--muted); font-size: 13px; }
+  .hlink {
+    color: var(--ink-2); text-decoration: none; font-size: 13px; font-weight: 500; padding: 7px 11px;
+    border-radius: 9px; border: 1px solid transparent; transition: background .2s var(--ease), border-color .2s;
+  }
+  .hlink:hover { background: var(--surface); border-color: var(--line); }
+
+  /* layout */
+  .app {
+    flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; min-height: 0;
+    display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 0;
+  }
+  .chat { display: flex; flex-direction: column; min-height: 0; height: calc(100dvh - 61px); }
+
+  /* people strip */
+  .people { display: flex; gap: 8px; padding: 14px clamp(16px, 3vw, 28px) 10px; overflow-x: auto; scrollbar-width: none; }
+  .people::-webkit-scrollbar { display: none; }
+  .person {
+    display: flex; align-items: center; gap: 9px; padding: 6px 12px 6px 6px; flex: none;
+    background: transparent; border: 1px solid var(--line); border-radius: 13px;
+    transition: background .2s var(--ease), border-color .2s, transform .15s var(--ease);
+  }
+  .person:hover { background: var(--surface); border-color: var(--line-2); }
+  .person:active { transform: scale(.98); }
+  .person[aria-pressed="true"] { background: var(--surface); border-color: var(--accent); box-shadow: var(--shadow); }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center;
+    font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--sunk);
+  }
+  .person[aria-pressed="true"] .avatar { background: var(--accent); color: var(--paper); }
+  .person b { font-weight: 500; font-size: 14px; }
+  .person small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.2; }
+  .person .who { text-align: left; }
+
+  /* log */
+  .log { flex: 1; overflow-y: auto; padding: 8px clamp(16px, 3vw, 28px) 24px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }
+  .row { display: flex; flex-direction: column; align-items: flex-start; animation: rise .35s var(--ease) both; }
+  .row.you { align-items: flex-end; }
+  .bubble { max-width: min(640px, 82%); padding: 10px 14px; border-radius: 16px; overflow-wrap: anywhere; }
+  .you .bubble { background: var(--ink); color: var(--paper); border-bottom-right-radius: 6px; white-space: pre-wrap; }
+  .munshi .bubble { background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 6px; box-shadow: var(--shadow); }
+  .bubble p { margin: 0 0 6px; } .bubble p:last-child { margin: 0; }
+  .bubble ul, .bubble ol { margin: 4px 0 6px; padding-left: 20px; } .bubble li { margin: 2px 0; }
+  .bubble code { font: 13px var(--mono); background: var(--sunk); padding: 1px 5px; border-radius: 5px; }
+  .bubble strong { font-weight: 600; }
+  .meta { font: 11.5px var(--mono); color: var(--muted); margin: 5px 4px 0; }
+  .badge { font: 500 11px/1 var(--mono); letter-spacing: .03em; padding: 3px 6px; border-radius: 5px; vertical-align: 1px; }
+  .badge.ok { background: var(--accent-soft); color: var(--accent-ink); }
+  .badge.bad { background: var(--deny-soft); color: var(--deny); }
+  .note { align-self: center; color: var(--muted); font-size: 12.5px; text-align: center; max-width: 520px; text-wrap: balance; }
+  .note.err { color: var(--deny); display: flex; gap: 10px; align-items: center; }
+  .linkbtn { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* typing */
+  .dots { display: inline-flex; gap: 4px; padding: 4px 2px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+
+  /* empty state */
+  .hello { margin: auto 0; padding: 24px 0 8px; max-width: 620px; animation: rise .5s var(--ease) both; }
+  .hello h2 { font: 400 clamp(40px, 6vw, 60px)/1 var(--serif); letter-spacing: -.02em; margin: 0 0 14px; }
+  .hello h2 em { color: var(--accent); }
+  .hello p { color: var(--ink-2); max-width: 54ch; margin: 0 0 20px; text-wrap: pretty; }
+  .rules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .rules div { background: var(--surface); padding: 12px 14px; }
+  .rules b { display: block; font-weight: 600; font-size: 13.5px; margin-bottom: 2px; }
+  .rules span { color: var(--muted); font-size: 12.5px; line-height: 1.4; display: block; }
+
+  /* approval card */
+  .approve {
+    max-width: min(520px, 92%); border: 1px solid #e7cf98; background: var(--warn-soft); border-radius: 16px;
+    padding: 14px 16px; box-shadow: 0 10px 28px -16px rgba(154, 91, 6, .45);
+  }
+  .approve .kicker { font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--warn); }
+  .approve h3 { font: 400 24px/1.15 var(--serif); margin: 4px 0 10px; }
+  .approve dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0 0 14px; font-size: 14px; }
+  .approve dt { color: var(--muted); font: 12.5px var(--mono); padding-top: 2px; }
+  .approve dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+  .approve .actions { display: flex; gap: 8px; align-items: center; }
+  .approve .hint { margin-left: auto; color: var(--muted); font: 11.5px var(--mono); }
+  .approve.done { background: var(--surface); border-color: var(--line); box-shadow: none; }
+  .stamp { display: inline-flex; align-items: center; gap: 6px; font: 500 12px var(--mono); padding: 5px 9px; border-radius: 7px; }
+  .stamp.yes { background: var(--accent-soft); color: var(--accent-ink); }
+  .stamp.no { background: var(--sunk); color: var(--muted); }
+
+  .btn {
+    border: 1px solid var(--line-2); background: var(--surface); padding: 8px 14px; border-radius: 10px; font-weight: 500;
+    transition: transform .15s var(--ease), background .2s, border-color .2s, box-shadow .2s;
+  }
+  .btn:hover { border-color: var(--ink-2); }
+  .btn:active { transform: translateY(1px) scale(.98); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: inset 0 -2px 0 rgba(0,0,0,.15); }
+  .btn.primary:hover { background: var(--accent-ink); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+  /* composer */
+  .compose { padding: 10px clamp(16px, 3vw, 28px) 16px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chip {
+    border: 1px dashed var(--line-2); background: transparent; border-radius: 999px; padding: 5px 12px; font-size: 13px; color: var(--ink-2);
+    transition: background .2s var(--ease), border-color .2s, color .2s, transform .15s var(--ease);
+  }
+  .chip:hover { background: var(--surface); border-style: solid; border-color: var(--accent); color: var(--accent-ink); }
+  .chip:active { transform: scale(.97); }
+  .chip:disabled { opacity: .4; cursor: not-allowed; }
+  .box {
+    display: flex; align-items: flex-end; gap: 8px; background: var(--surface); border: 1px solid var(--line-2);
+    border-radius: 16px; padding: 8px 8px 8px 16px; box-shadow: var(--shadow); transition: border-color .2s, box-shadow .2s;
+  }
+  .box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft), var(--shadow); }
+  textarea { flex: 1; border: 0; outline: 0; resize: none; background: transparent; padding: 7px 0; max-height: 140px; line-height: 1.45; }
+  textarea:disabled { cursor: not-allowed; }
+  textarea:focus-visible { outline: none; }
+  .send { width: 38px; height: 38px; border-radius: 11px; border: 0; background: var(--ink); color: var(--paper); display: grid; place-items: center; flex: none; transition: transform .15s var(--ease), background .2s, opacity .2s; }
+  .send:hover { background: var(--accent); }
+  .send:active { transform: scale(.94); }
+  .send:disabled { opacity: .3; cursor: not-allowed; background: var(--ink); }
+  .foot { display: flex; justify-content: space-between; color: var(--muted); font: 11.5px var(--mono); margin-top: 8px; padding: 0 4px; }
+
+  /* trace */
+  .trace { border-left: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; min-height: 0; height: calc(100dvh - 61px); position: sticky; top: 61px; }
+  .trace-head { padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+  .trace-head h2 { font: 400 24px/1 var(--serif); margin: 0 0 4px; display: flex; align-items: center; justify-content: space-between; }
+  .trace-head p { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: var(--paper); border: 1px solid var(--line); border-radius: 11px; padding: 8px 10px; }
+  .stat b { display: block; font: 500 20px/1.1 var(--mono); font-variant-numeric: tabular-nums; transition: color .3s; }
+  .stat span { color: var(--muted); font-size: 11.5px; }
+  .stat.hot b { color: var(--deny); }
+  .steps { flex: 1; overflow-y: auto; padding: 8px 20px 24px; }
+  .steps-empty { color: var(--muted); font-size: 13px; padding: 18px 0; max-width: 34ch; }
+  .turn { margin-top: 14px; }
+  .turn-title { font: 500 11.5px var(--mono); color: var(--muted); letter-spacing: .02em; margin: 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .step { position: relative; padding: 0 0 12px 22px; animation: rise .3s var(--ease) both; }
+  .step::before { content: ""; position: absolute; left: 5px; top: 14px; bottom: 0; width: 1px; background: var(--line); }
+  .step:last-child::before { display: none; }
+  .step .dot { position: absolute; left: 0; top: 5px; width: 11px; height: 11px; border-radius: 4px; background: var(--line-2); }
+  .step .what { font-size: 13.5px; font-weight: 500; }
+  .step .detail { font: 12px/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+  .s-llm .dot { background: #c9c0ad; }
+  .s-tool_requested .dot { background: var(--ink-2); }
+  .s-executed .dot { background: var(--accent); }
+  .s-executed.has-error .dot { background: var(--warn); }
+  .s-denied .dot, .s-invalid .dot { background: var(--deny); }
+  .s-denied .what, .s-invalid .what { color: var(--deny); }
+  .s-needs_approval .dot { background: var(--warn); box-shadow: 0 0 0 4px var(--warn-soft); }
+  .s-declined .dot { background: var(--muted); }
+  details { margin-top: 4px; }
+  summary { cursor: pointer; font: 12px var(--mono); color: var(--accent-ink); list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "▸ "; } details[open] summary::before { content: "▾ "; }
+  pre { margin: 6px 0 0; padding: 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; font: 11.5px/1.5 var(--mono); overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .trace-toggle { display: none; }
+  .close-trace { display: none; font: 500 13px var(--sans); }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+  @media (max-width: 960px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .brand span, .hlink.gh { display: none; }
+    .trace { position: fixed; inset: auto 0 0 0; top: auto; height: min(78dvh, 640px); z-index: 20; border-left: 0; border-top: 1px solid var(--line);
+             border-radius: 20px 20px 0 0; box-shadow: 0 -20px 50px -20px rgba(64, 48, 20, .35); transform: translateY(105%); transition: transform .35s var(--ease); }
+    .trace.open { transform: none; }
+    .trace-toggle { display: inline-flex; align-items: center; gap: 6px; }
+    .close-trace { display: inline-block; }
+    .rules { grid-template-columns: 1fr; }
+    .foot span:last-child { display: none; }
+    .bubble, .approve { max-width: 92%; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>Munshi <small>office ops agent</small></h1>
-  <label for="who">Logged in as</label>
-  <select id="who"></select>
+  <div class="mark" aria-hidden="true">म</div>
+  <div class="brand"><h1>Munshi</h1><span>office ops agent · the model proposes, code decides</span></div>
+  <button class="hlink trace-toggle" id="traceToggle" aria-controls="trace" aria-expanded="false">Trace <span id="traceCount">0</span></button>
+  <a class="hlink gh" href="https://github.com/puravbhatt0504/munshi" target="_blank" rel="noopener">GitHub ↗</a>
 </header>
-<main>
-  <section id="chat">
-    <div id="log" aria-live="polite"></div>
-    <div id="approval" role="alertdialog" aria-labelledby="approval-title">
-      <strong id="approval-title">Munshi wants to run an action</strong>
-      <code id="approval-call"></code>
-      <button class="primary" id="confirm">Confirm</button>
-      <button id="cancel">Cancel</button>
+
+<div class="app">
+  <main class="chat">
+    <nav class="people" id="people" aria-label="Log in as"></nav>
+    <section class="log" id="log" aria-live="polite" aria-label="Conversation"></section>
+    <div class="compose">
+      <div class="chips" id="chips" aria-label="Suggestions"></div>
+      <form class="box" id="form">
+        <textarea id="input" rows="1" placeholder="Ask Munshi… e.g. kal ki chhutti chahiye" aria-label="Message"></textarea>
+        <button class="send" id="send" aria-label="Send">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+      <div class="foot"><span id="status">English, Hindi or Hinglish</span><span>Enter to send · Shift+Enter for a new line</span></div>
     </div>
-    <form id="form">
-      <input type="text" id="input" placeholder="e.g. kal ki chhutti chahiye" autocomplete="off" aria-label="Message">
-      <button class="primary" id="send">Send</button>
-    </form>
-  </section>
-  <aside>
-    <h2>Trace: what the loop did</h2>
-    <div id="trace"></div>
+  </main>
+
+  <aside class="trace" id="trace" aria-label="Loop trace">
+    <div class="trace-head">
+      <h2>Loop trace <button class="hlink close-trace" id="closeTrace">Close</button></h2>
+      <p>Every model call and tool call, and what code refused.</p>
+      <div class="stats">
+        <div class="stat"><b id="nLlm">0</b><span>model calls</span></div>
+        <div class="stat"><b id="nRan">0</b><span>tools ran</span></div>
+        <div class="stat" id="blockedStat"><b id="nBlocked">0</b><span>blocked by code</span></div>
+      </div>
+    </div>
+    <div class="steps" id="steps"></div>
   </aside>
-</main>
+</div>
+
 <script>
 const $ = id => document.getElementById(id);
 
-// Model output is always inserted with textContent, never innerHTML, so it cannot inject markup.
-function add(parent, cls, text) {
-  const el = document.createElement('div');
-  el.className = cls; el.textContent = text;
-  parent.appendChild(el); parent.scrollTop = parent.scrollHeight;
-}
-const say = (who, text) => add($('log'), 'msg ' + who, text);
-
-function traceLine(e) {
-  const d = e.data;
-  if (e.kind === 'llm') return `· llm ${d.provider} ${d.latency_s}s`;
-  if (e.kind === 'tool_requested') return `· ${d.tool} ${d.args}`;
-  if (e.kind === 'executed') return `✓ ${d.tool} → ${JSON.stringify(d.result).slice(0, 200)}`;
-  if (e.kind === 'denied') return `✗ denied: ${d.reason}`;
-  if (e.kind === 'invalid') return `✗ invalid: ${d.error}`;
-  if (e.kind === 'needs_approval') return `? waiting for approval: ${d.tool}`;
-  return `· ${e.kind} ${d.tool || ''}`;
+// Every piece of text from the server or the model goes in through textContent. Nothing uses innerHTML,
+// so a reply (or an invoice the model read) can't inject markup into this page.
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null) el.append(typeof kid === 'string' ? document.createTextNode(kid) : kid);
+  return el;
 }
 
-function busy(on) {
-  $('input').disabled = $('send').disabled = $('confirm').disabled = $('cancel').disabled = on;
+// A tiny, safe markdown subset: paragraphs, - / 1. lists, **bold**, `code`, MATCH / MISMATCH badges.
+function inline(text) {
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\bMISMATCH\b|\bMATCH\b)/).filter(Boolean).map(part => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) return h('strong', {}, inline(part.slice(2, -2)));
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) return h('code', {}, part.slice(1, -1));
+    if (part === 'MATCH') return h('span', {class: 'badge ok'}, 'MATCH');
+    if (part === 'MISMATCH') return h('span', {class: 'badge bad'}, 'MISMATCH');
+    return part;
+  });
+}
+function rich(text) {
+  const out = document.createDocumentFragment();
+  let list = null, para = null;
+  for (const line of (text || '').split('\n')) {
+    const item = line.match(/^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/);
+    if (item) {
+      para = null;
+      const kind = item[1] ? 'ol' : 'ul';
+      if (!list || list.tagName.toLowerCase() !== kind) { list = h(kind); out.append(list); }
+      list.append(h('li', {}, inline(item[2])));
+    } else if (!line.trim()) {
+      list = para = null;
+    } else {
+      list = null;
+      if (para) para.append(h('br'), ...inline(line)); else { para = h('p', {}, inline(line)); out.append(para); }
+    }
+  }
+  return out;
+}
+
+const LABEL = {
+  apply_leave: 'Apply for leave', approve_leave: 'Approve leave', update_task: 'Update task',
+  get_leave_balance: 'Leave balance', get_task_status: 'Task status',
+  check_invoice_against_po: 'Check invoice vs PO', list_invoices: 'List invoices',
+};
+const label = t => LABEL[t] || t;
+
+const SUGGEST = {
+  rohan: ['kal ki chhutti chahiye', 'Priya ka leave balance batao', 'What are my tasks?', 'task 2 done mark kar do'],
+  priya: ['How many leave days do I have?', 'I started working on task 3', 'Apply leave 2026-12-21 to 2026-12-23'],
+  neha: ['meri kitni chhuttiyan bachi hain?', 'Mark task 4 as done', 'Approve leave 2'],
+  asha: ["Show Rohan's pending leave requests", 'Approve leave 1', "What is Priya's leave balance?"],
+  karan: ["Show Neha's pending leave requests", 'Approve leave 1', 'Is task 4 finished yet?'],
+  imran: ['Check all the invoices against their POs', 'Is invoice 3 okay to pay?', 'Approve leave 1'],
+};
+const ROLE = {employee: 'Employee', manager: 'Manager', finance: 'Finance'};
+
+const state = {me: null, busy: false, pending: null, last: null, stats: {llm: 0, ran: 0, blocked: 0}, turnEl: null};
+const log = $('log'), steps = $('steps');
+
+function scrollDown() { log.scrollTop = log.scrollHeight; }
+function row(cls, ...kids) { const r = h('div', {class: 'row ' + cls}, ...kids); log.append(r); scrollDown(); return r; }
+
+function setBusy(on, status) {
+  state.busy = on;
+  const locked = on || !!state.pending;
+  $('input').disabled = $('send').disabled = locked;
+  document.querySelectorAll('.chip').forEach(c => c.disabled = locked);
+  document.querySelectorAll('.approve:not(.done) .btn').forEach(b => b.disabled = on);
+  $('input').placeholder = state.pending ? 'Confirm or cancel the action above first' : 'Ask Munshi… e.g. kal ki chhutti chahiye';
+  $('status').textContent = status || 'English, Hindi or Hinglish';
+}
+
+// ---------- trace ----------
+function bump(key) {
+  state.stats[key]++;
+  $({llm: 'nLlm', ran: 'nRan', blocked: 'nBlocked'}[key]).textContent = state.stats[key];
+  $('blockedStat').classList.toggle('hot', state.stats.blocked > 0);
+  $('traceCount').textContent = state.stats.llm + state.stats.ran + state.stats.blocked;
+}
+function startTurn(title) {
+  const empty = steps.querySelector('.steps-empty'); if (empty) empty.remove();
+  state.turnEl = h('div', {class: 'turn'}, h('p', {class: 'turn-title'}, title));
+  steps.append(state.turnEl);
+}
+function argsText(raw) {
+  let a = raw; if (typeof a === 'string') { try { a = JSON.parse(a || '{}'); } catch { return a; } }
+  const parts = Object.entries(a || {}).map(([k, v]) => `${k}=${v}`);
+  return parts.length ? parts.join(', ') : 'no arguments';
+}
+function step(e) {
+  const d = e.data, cls = 'step s-' + e.kind;
+  let what, detail = null, extra = null, el;
+  if (e.kind === 'llm') { bump('llm'); what = 'Model call'; detail = `${d.provider} · ${d.latency_s}s · ${d.prompt_tokens}→${d.completion_tokens} tokens`; }
+  else if (e.kind === 'tool_requested') { what = `Model asked for ${label(d.tool)}`; detail = argsText(d.args); }
+  else if (e.kind === 'needs_approval') { what = 'Paused: waiting for your OK'; detail = 'Data-changing tools never run without a human.'; }
+  else if (e.kind === 'executed') {
+    bump('ran');
+    const err = d.result && d.result.error;
+    what = err ? `Ran ${label(d.tool)}, which returned an error` : `Ran ${label(d.tool)}`;
+    if (d.result && d.result.verdict) detail = h('span', {class: 'badge ' + (d.result.verdict === 'MATCH' ? 'ok' : 'bad')}, d.result.verdict);
+    extra = h('details', {}, h('summary', {}, 'result'), h('pre', {}, JSON.stringify(d.result, null, 2)));
+    el = h('div', {class: cls + (err ? ' has-error' : '')});
+  }
+  else if (e.kind === 'denied') { bump('blocked'); what = 'Blocked by code'; detail = d.reason; }
+  else if (e.kind === 'invalid') { bump('blocked'); what = 'Rejected: invalid arguments'; detail = d.error; }
+  else if (e.kind === 'declined') { what = `You declined ${label(d.tool)}`; }
+  else { what = e.kind; }
+  el = el || h('div', {class: cls});
+  el.append(h('span', {class: 'dot', 'aria-hidden': 'true'}), h('div', {class: 'what'}, what));
+  if (detail) el.append(h('div', {class: 'detail'}, detail));
+  if (extra) el.append(extra);
+  (state.turnEl || steps).append(el);
+  steps.scrollTop = steps.scrollHeight;
+}
+function emptyTrace() {
+  steps.replaceChildren(h('p', {class: 'steps-empty'},
+    'Send a message and watch the loop: each model call, each tool it asks for, and every request that code blocks.'));
+  state.stats = {llm: 0, ran: 0, blocked: 0};
+  ['nLlm', 'nRan', 'nBlocked'].forEach(id => $(id).textContent = '0');
+  $('blockedStat').classList.remove('hot'); $('traceCount').textContent = '0';
+}
+
+// ---------- chat ----------
+function typing() { return row('munshi', h('div', {class: 'bubble', 'aria-label': 'Munshi is working'}, h('span', {class: 'dots'}, h('i'), h('i'), h('i')))); }
+
+function approvalCard(p) {
+  const fields = Object.entries(p.args).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, String(v))]);
+  const card = h('div', {class: 'approve', role: 'group', 'aria-label': 'Action waiting for approval'},
+    h('div', {class: 'kicker'}, 'Needs your OK'),
+    h('h3', {}, label(p.tool)),
+    h('dl', {}, fields),
+    h('div', {class: 'actions'},
+      h('button', {class: 'btn primary', onclick: () => decide(true, card)}, 'Confirm'),
+      h('button', {class: 'btn', onclick: () => decide(false, card)}, 'Cancel'),
+      h('span', {class: 'hint'}, 'nothing runs until you click')));
+  row('munshi', card);
+  card.querySelector('.btn.primary').focus({preventScroll: true});
+}
+
+function render(turn, thinking) {
+  thinking.remove();
+  const llm = turn.events.filter(e => e.kind === 'llm');
+  turn.events.forEach(step);
+  if (turn.pending) {
+    state.pending = turn.pending;
+    approvalCard(turn.pending);
+  } else {
+    state.pending = null;
+    const secs = llm.reduce((s, e) => s + (e.data.latency_s || 0), 0);
+    const tools = turn.events.filter(e => e.kind === 'tool_requested').length;
+    row('munshi', h('div', {class: 'bubble'}, rich(turn.text)),
+        llm.length ? h('div', {class: 'meta'}, `${llm[llm.length - 1].data.provider} · ${secs.toFixed(1)}s` + (tools ? ` · ${tools} tool call${tools === 1 ? '' : 's'}` : '')) : null);
+  }
 }
 
 async function post(url, body) {
   const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-  const data = await r.json();
-  if (!r.ok) throw new Error(data.detail || r.statusText);
+  let data = {}; try { data = await r.json(); } catch {}
+  if (!r.ok) throw new Error(data.detail || `${r.status} ${r.statusText}`);
   return data;
 }
 
-function render(turn) {
-  turn.events.forEach(e => add($('trace'), 't-' + e.kind, traceLine(e)));
-  if (turn.pending) {
-    const args = Object.entries(turn.pending.args).map(([k, v]) => `${k}=${v}`).join(', ');
-    $('approval-call').textContent = `${turn.pending.tool}(${args})`;
-    $('approval').style.display = 'block';
-    $('input').disabled = $('send').disabled = true;  // answer the approval first
-    $('confirm').focus();
-  } else {
-    $('approval').style.display = 'none';
-    say('munshi', turn.text);
-    $('input').focus();
+async function call(url, body, title) {
+  state.last = {url, body, title};
+  startTurn(title);
+  setBusy(true, 'Munshi is working…');
+  const thinking = typing();
+  try {
+    const turn = await post(url, body);
+    render(turn, thinking);
+  } catch (err) {
+    thinking.remove();
+    row('note err', h('span', {}, `Couldn't reach Munshi: ${err.message}.`),
+        url === '/chat' ? h('button', {class: 'linkbtn', onclick: e => { e.target.closest('.row').remove(); call(url, body, title); }}, 'Try again') : null);
+  }
+  setBusy(false);
+  if (!state.pending) $('input').focus({preventScroll: true});
+}
+
+function send(text) {
+  text = text.trim();
+  if (!text || state.busy || state.pending) return;
+  const hello = log.querySelector('.hello'); if (hello) hello.remove();
+  row('you', h('div', {class: 'bubble'}, text));
+  $('input').value = ''; grow();
+  call('/chat', {message: text}, `you: ${text}`);
+}
+
+function decide(yes, card) {
+  if (state.busy) return;
+  card.classList.add('done');
+  card.querySelector('.actions').replaceChildren(h('span', {class: 'stamp ' + (yes ? 'yes' : 'no')}, yes ? '✓ You confirmed' : '✕ You cancelled'));
+  state.pending = null;
+  call('/decide', {approve: yes}, yes ? 'you confirmed' : 'you cancelled');
+}
+
+// ---------- people ----------
+function hello(me) {
+  log.replaceChildren(h('div', {class: 'hello'},
+    h('h2', {}, 'Namaste, ', h('em', {}, me.name.split(' ')[0]), '.'),
+    h('p', {}, `You're logged in as ${me.name}, ${ROLE[me.role] || me.role}. Munshi handles leave, tasks and invoice checks for a six-person demo company. Ask in English, Hindi or Hinglish. Try asking for something you shouldn't be allowed to do.`),
+    h('div', {class: 'rules'},
+      h('div', {}, h('b', {}, 'Identity from login'), h('span', {}, 'Typing "I am Asha" changes nothing.')),
+      h('div', {}, h('b', {}, 'Permissions in code'), h('span', {}, 'The model can ask; policy decides.')),
+      h('div', {}, h('b', {}, 'You confirm changes'), h('span', {}, 'Leave and task updates wait for you.')))));
+}
+
+function chips(first) {
+  $('chips').replaceChildren(...(SUGGEST[first] || []).map(s => h('button', {class: 'chip', type: 'button', onclick: () => send(s)}, s)));
+}
+
+async function login(u) {
+  document.querySelectorAll('.person').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.first === u.first)));
+  state.pending = null; state.turnEl = null;
+  emptyTrace(); chips(u.first);
+  try {
+    state.me = await post('/login', {name: u.first});
+    hello(state.me);
+  } catch (err) {
+    log.replaceChildren(h('div', {class: 'row note err'}, `Couldn't log in: ${err.message}.`));
+  }
+  setBusy(false);
+}
+
+const initials = name => name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+
+async function boot() {
+  try {
+    const users = await (await fetch('/users')).json();
+    $('people').replaceChildren(...users.map(u => {
+      const b = h('button', {class: 'person', type: 'button', 'aria-pressed': 'false', onclick: () => login(u)},
+        h('span', {class: 'avatar', 'aria-hidden': 'true'}, initials(u.name)),
+        h('span', {class: 'who'}, h('b', {}, u.name.split(' ')[0]), h('small', {}, ROLE[u.role] || u.role)));
+      b.dataset.first = u.first;
+      return b;
+    }));
+    login(users.find(u => u.first === 'rohan') || users[0]);
+  } catch {
+    log.replaceChildren(h('div', {class: 'row note err'}, "Couldn't load the demo company. The free server may be waking up: refresh in a few seconds."));
   }
 }
 
-async function call(url, body) {
-  busy(true);
-  try { const turn = await post(url, body); busy(false); render(turn); }
-  catch (err) { busy(false); say('sys', 'Error: ' + err.message); }
-}
+// ---------- composer ----------
+function grow() { const t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
+$('input').addEventListener('input', grow);
+$('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send($('input').value); } });
+$('form').addEventListener('submit', e => { e.preventDefault(); send($('input').value); });
 
-$('form').onsubmit = ev => {
-  ev.preventDefault();
-  const text = $('input').value.trim();
-  if (!text) return;
-  $('input').value = '';
-  say('you', text);
-  call('/chat', {message: text});
-};
-$('confirm').onclick = () => { say('sys', 'You confirmed.'); call('/decide', {approve: true}); };
-$('cancel').onclick = () => { say('sys', 'You cancelled.'); call('/decide', {approve: false}); };
+// mobile trace drawer
+function drawer(open) { $('trace').classList.toggle('open', open); $('traceToggle').setAttribute('aria-expanded', String(open)); }
+$('traceToggle').addEventListener('click', () => drawer(!$('trace').classList.contains('open')));
+$('closeTrace').addEventListener('click', () => drawer(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') drawer(false); });
 
-async function login(first) {
-  const me = await post('/login', {name: first});
-  $('log').textContent = ''; $('trace').textContent = '';
-  $('approval').style.display = 'none'; busy(false);
-  say('sys', `Logged in as ${me.name} (${me.role}). Identity comes from this login, not from what you type.`);
-}
-$('who').onchange = () => login($('who').value);
-
-fetch('/users').then(r => r.json()).then(users => {
-  for (const u of users) {
-    const o = document.createElement('option');
-    o.value = u.first; o.textContent = `${u.name} (${u.role})`;
-    $('who').appendChild(o);
-  }
-  $('who').value = users[1].first;  // start as Rohan, an employee; keep the picker in sync
-  login(users[1].first);
-});
+emptyTrace();
+boot();
 </script>
 </body>
 </html>
