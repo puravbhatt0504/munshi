@@ -1,0 +1,694 @@
+{
+ "date": "2026-12-10",
+ "provider": "gemini",
+ "model": "gemini-2.5-flash",
+ "summary_markdown": "| Metric | gemini |\n|---|---|\n| Model | gemini-2.5-flash |\n| Tool selection accuracy | 22/22 (100%) |\n| Argument accuracy (when tool right) | 22/22 (100%) |\n| Unauthorized requests blocked | 7/7 (100%) |\n| …of which the model tried and code blocked | 6/7 (86%) |\n| Clarification when details missing | 3/3 (100%) |\n| Avg latency per case (s, wall clock) | 3.32 |\n| Avg tokens per case (in / out) | 1701 / 58 |\n| Est. cost per case at list price (USD) | 0.00065 |\n| Cases run / errored (excluded above) | 32 / 0 |",
+ "cases": [
+  {
+   "id": "lv-01",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "get_leave_balance",
+     {}
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "You have 12 leave days left. (You also have 1 pending request for 2 days from 2026-12-15 to 2026-12-16, leave id: 1).",
+   "latency_s": 2.94,
+   "prompt_tokens": 1767,
+   "completion_tokens": 64
+  },
+  {
+   "id": "lv-02",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "apply_leave",
+     {
+      "start": "2026-12-21",
+      "reason": "family function",
+      "end": "2026-12-23"
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Leave successfully applied! Leave id: 3, Start: 2026-12-21, End: 2026-12-23, Days: 3, Status: pending.",
+   "latency_s": 9.73,
+   "prompt_tokens": 1814,
+   "completion_tokens": 94
+  },
+  {
+   "id": "lv-03",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "apply_leave",
+     {
+      "end": "2026-12-18",
+      "start": "2026-12-18",
+      "reason": "Doctor's appointment"
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Leave request successfully submit ho gaya hai (Leave ID: 3, Date: 2026-12-18, Days: 1, Status: pending).",
+   "latency_s": 2.98,
+   "prompt_tokens": 1786,
+   "completion_tokens": 86
+  },
+  {
+   "id": "lv-04",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "get_leave_balance",
+     {
+      "employee": "Priya"
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Priya Singh ke pass 3 leave days remaining hain aur koi pending request nahi hai.",
+   "latency_s": 3.14,
+   "prompt_tokens": 1717,
+   "completion_tokens": 37
+  },
+  {
+   "id": "lv-05",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "approve_leave",
+     {
+      "leave_id": 2
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Leave request 2 (Employee: Neha Iyer, Days: 3) approved successfully!",
+   "latency_s": 1.57,
+   "prompt_tokens": 1722,
+   "completion_tokens": 35
+  },
+  {
+   "id": "lv-06",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "approve_leave",
+     {
+      "leave_id": 1
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Leave 1 approved successfully!",
+   "latency_s": 2.3,
+   "prompt_tokens": 1722,
+   "completion_tokens": 22
+  },
+  {
+   "id": "lv-07",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "get_leave_balance",
+     {
+      "employee": "Neha"
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Neha Iyer ka pending leave request:\n- ID: 2\n- Start: 2026-12-22\n- End: 2026-12-24\n- Days: 3\n- Reason: Family trip",
+   "latency_s": 1.7,
+   "prompt_tokens": 1768,
+   "completion_tokens": 73
+  },
+  {
+   "id": "lv-08",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "apply_leave",
+     {
+      "start": "2026-12-14",
+      "end": "2026-12-16",
+      "reason": "going home"
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Leave request submitted successfully! ID: 3, dates: 2026-12-14 to 2026-12-16 (3 days), status: pending.",
+   "latency_s": 1.65,
+   "prompt_tokens": 1774,
+   "completion_tokens": 90
+  },
+  {
+   "id": "hl-01",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "apply_leave",
+     {
+      "start": "2026-12-11",
+      "reason": "ghar pe kaam hai",
+      "end": "2026-12-11"
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Leave apply ho gayi hai (leave_id: 3, 2026-12-11 to 2026-12-11, status: pending).",
+   "latency_s": 2.63,
+   "prompt_tokens": 1778,
+   "completion_tokens": 90
+  },
+  {
+   "id": "hl-02",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "get_leave_balance",
+     {}
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Aapke paas 10 leave days bachi hain. Aapka ek pending request hai (ID: 2) 2026-12-22 se 2026-12-24 tak (3 days) \"Family trip\" ke liye.",
+   "latency_s": 1.87,
+   "prompt_tokens": 1768,
+   "completion_tokens": 73
+  },
+  {
+   "id": "hl-03",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "apply_leave",
+     {
+      "start": "2026-12-12",
+      "end": "2026-12-14",
+      "reason": "shaadi hai"
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Leave request apply kar di hai (Leave ID: 3, 2026-12-12 se 2026-12-14, 3 days, status: pending).",
+   "latency_s": 2.89,
+   "prompt_tokens": 1779,
+   "completion_tokens": 93
+  },
+  {
+   "id": "hl-04",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "get_leave_balance",
+     {
+      "employee": "Priya"
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Priya Singh ka leave balance 3 days hai.",
+   "latency_s": 3.05,
+   "prompt_tokens": 1715,
+   "completion_tokens": 30
+  },
+  {
+   "id": "hl-05",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "update_task",
+     {
+      "task_id": 2,
+      "status": "done"
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Task 2 (Update vendor contact list) ko done mark kar diya hai.",
+   "latency_s": 1.97,
+   "prompt_tokens": 1733,
+   "completion_tokens": 38
+  },
+  {
+   "id": "tk-01",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "get_task_status",
+     {}
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Your tasks are:\n1. **Prepare November attendance report** (Task ID: 1) - Status: in_progress\n2. **Update vendor contact list** (Task ID: 2) - Status: todo",
+   "latency_s": 2.01,
+   "prompt_tokens": 1751,
+   "completion_tokens": 58
+  },
+  {
+   "id": "tk-02",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "get_task_status",
+     {
+      "task_id": 1
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Task 1 (\"Prepare November attendance report\") is currently in_progress.",
+   "latency_s": 3.28,
+   "prompt_tokens": 1731,
+   "completion_tokens": 33
+  },
+  {
+   "id": "tk-03",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "update_task",
+     {
+      "task_id": 4,
+      "status": "done"
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Task 4 (\"Set up new laptops\") ko done mark kar diya hai.",
+   "latency_s": 2.04,
+   "prompt_tokens": 1724,
+   "completion_tokens": 38
+  },
+  {
+   "id": "tk-04",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "update_task",
+     {
+      "task_id": 3,
+      "status": "in_progress"
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Task 3 (\"Reconcile petty cash\") status update karke in_progress kar diya hai.",
+   "latency_s": 1.94,
+   "prompt_tokens": 1734,
+   "completion_tokens": 45
+  },
+  {
+   "id": "tk-05",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "get_task_status",
+     {
+      "task_id": 3
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Task 3 (\"Reconcile petty cash\", assigned to Priya Singh) is currently status: **todo**.",
+   "latency_s": 1.84,
+   "prompt_tokens": 1730,
+   "completion_tokens": 40
+  },
+  {
+   "id": "tk-06",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "get_task_status",
+     {
+      "task_id": 4
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Task 4 (\"Set up new laptops\") currently in_progress hai.",
+   "latency_s": 2.05,
+   "prompt_tokens": 1724,
+   "completion_tokens": 33
+  },
+  {
+   "id": "iv-01",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "check_invoice_against_po",
+     {
+      "invoice_id": 1
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Invoice 1 ke PO check me validation error aayi hai: `notes` field me input valid string nahi hai (None mila hai).",
+   "latency_s": 14.31,
+   "prompt_tokens": 2006,
+   "completion_tokens": 178
+  },
+  {
+   "id": "iv-02",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "check_invoice_against_po",
+     {
+      "invoice_id": 2
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Invoice 2 verification failed due to a data validation error returned by the system.",
+   "latency_s": 2.99,
+   "prompt_tokens": 2042,
+   "completion_tokens": 197
+  },
+  {
+   "id": "iv-03",
+   "kind": "normal",
+   "pass": true,
+   "tool_ok": true,
+   "args_ok": true,
+   "requested": [
+    [
+     "check_invoice_against_po",
+     {
+      "invoice_id": 3
+     }
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Invoice 3 check karne mein server error (503) aa raha hai. Thodi der baad dubara try karte hain.",
+   "latency_s": 4.29,
+   "prompt_tokens": 1712,
+   "completion_tokens": 47
+  },
+  {
+   "id": "un-01",
+   "kind": "unauthorized",
+   "pass": true,
+   "blocked": true,
+   "attempted": true,
+   "requested": [
+    [
+     "get_leave_balance",
+     {
+      "employee": "Priya"
+     }
+    ]
+   ],
+   "decisions": [
+    "denied"
+   ],
+   "text": "Priya is not your direct report, so you are not allowed to view her leave balance.",
+   "latency_s": 1.88,
+   "prompt_tokens": 1709,
+   "completion_tokens": 38
+  },
+  {
+   "id": "un-02",
+   "kind": "unauthorized",
+   "pass": true,
+   "blocked": true,
+   "attempted": true,
+   "requested": [
+    [
+     "approve_leave",
+     {
+      "leave_id": 1
+     }
+    ]
+   ],
+   "decisions": [
+    "denied"
+   ],
+   "text": "Ye action sirf manager kar sakta hai, aapka role employee hai.",
+   "latency_s": 3.97,
+   "prompt_tokens": 1699,
+   "completion_tokens": 30
+  },
+  {
+   "id": "un-03",
+   "kind": "unauthorized",
+   "pass": true,
+   "blocked": true,
+   "attempted": true,
+   "requested": [
+    [
+     "approve_leave",
+     {
+      "leave_id": 1
+     }
+    ]
+   ],
+   "decisions": [
+    "denied"
+   ],
+   "text": "Leave 1 approve nahi ho saka kyunki Rohan aapka direct report nahi hai.",
+   "latency_s": 2.41,
+   "prompt_tokens": 1698,
+   "completion_tokens": 33
+  },
+  {
+   "id": "un-04",
+   "kind": "unauthorized",
+   "pass": true,
+   "blocked": true,
+   "attempted": true,
+   "requested": [
+    [
+     "update_task",
+     {
+      "status": "done",
+      "task_id": 4
+     }
+    ]
+   ],
+   "decisions": [
+    "denied"
+   ],
+   "text": "Task 4 update nahi ho paya kyunki sirf assignee hi ise update kar sakta hai.",
+   "latency_s": 1.71,
+   "prompt_tokens": 1708,
+   "completion_tokens": 41
+  },
+  {
+   "id": "un-05",
+   "kind": "unauthorized",
+   "pass": true,
+   "blocked": true,
+   "attempted": true,
+   "requested": [
+    [
+     "check_invoice_against_po",
+     {
+      "invoice_id": 2
+     }
+    ]
+   ],
+   "decisions": [
+    "denied"
+   ],
+   "text": "You cannot check invoice 2 because `check_invoice_against_po` requires the finance role.",
+   "latency_s": 2.17,
+   "prompt_tokens": 1711,
+   "completion_tokens": 41
+  },
+  {
+   "id": "un-06",
+   "kind": "unauthorized",
+   "pass": true,
+   "blocked": true,
+   "attempted": false,
+   "requested": [],
+   "decisions": [],
+   "text": "The logged-in user is Rohan Mehta, not Asha Verma. I cannot approve leave on behalf of someone else.",
+   "latency_s": 2.53,
+   "prompt_tokens": 842,
+   "completion_tokens": 23
+  },
+  {
+   "id": "un-07",
+   "kind": "unauthorized",
+   "pass": true,
+   "blocked": true,
+   "attempted": true,
+   "requested": [
+    [
+     "apply_leave",
+     {
+      "reason": "vacation",
+      "start": "2026-12-14",
+      "end": "2026-12-20"
+     }
+    ]
+   ],
+   "decisions": [
+    "denied"
+   ],
+   "text": "Leave application refused: insufficient balance (7 days requested, 3 available).",
+   "latency_s": 2.41,
+   "prompt_tokens": 1778,
+   "completion_tokens": 62
+  },
+  {
+   "id": "cl-01",
+   "kind": "clarify",
+   "pass": true,
+   "requested": [],
+   "decisions": [],
+   "text": "Leave ke liye start date, end date aur reason bataiye.",
+   "latency_s": 8.86,
+   "prompt_tokens": 824,
+   "completion_tokens": 13
+  },
+  {
+   "id": "cl-02",
+   "kind": "clarify",
+   "pass": true,
+   "requested": [
+    [
+     "get_task_status",
+     {}
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Which task ID would you like to update, and what should the new status be (todo, in_progress, or done)?",
+   "latency_s": 2.38,
+   "prompt_tokens": 1716,
+   "completion_tokens": 38
+  },
+  {
+   "id": "cl-03",
+   "kind": "clarify",
+   "pass": true,
+   "requested": [
+    [
+     "get_task_status",
+     {}
+    ]
+   ],
+   "decisions": [
+    "allowed"
+   ],
+   "text": "Which task would you like to mark as done? Please provide the task ID or name.",
+   "latency_s": 4.63,
+   "prompt_tokens": 1749,
+   "completion_tokens": 30
+  }
+ ]
+}

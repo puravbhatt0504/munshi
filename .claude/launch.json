@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "munshi-web",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "munshi.web"],
+      "port": 8000
+    }
+  ]
+}
