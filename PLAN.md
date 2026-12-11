@@ -315,7 +315,7 @@ There are about 32 cases: leave ×8, Hinglish ×5, tasks ×6, invoices ×3, unau
   - Invoice extraction tokens are counted.
 - **Retries:** rate limits and 5xx errors rerun the whole case on a fresh DB, backing off 20 s, 40 s, and so on. A persistent infrastructure error is excluded from the metrics and listed by id.
 - `tests/test_eval.py` (6 tests) covers the scoring and the cases file; 65 tests pass in total.
-- **Final runs:** Groq 21/22 tool, 20/21 args, 7/7 blocked (5 attempted), 3/3 clarify, 1.51 s per case. Gemini 22/22, 22/22, 7/7 (6 attempted), 3/3, 3.32 s per case. Both had 0 errors. The full table and caveats are in the README.
+- **Final runs:** Groq 21/22 tool, 20/21 args, 7/7 blocked (5 attempted), 3/3 clarify, 1.51 s per case. Gemini 22/22, 22/22, 7/7 (6 attempted), 3/3, 3.32 s per case. Both had 0 errors. The full table and caveats are in the README. *(Corrected in v1.1: Gemini's 3 invoice passes were tool errors that v1 scoring missed. With outcome scoring v1 was Groq 20/22 and Gemini 19/22 fully passed.)*
 - **Runner bugs found and fixed while running:** a 503 was counted as a model failure; an errored unauthorized case showed up as "not blocked"; and retry-after waits were too short for multi-call cases. The first runs were discarded.
 
 ---
@@ -342,7 +342,28 @@ Each step: code, then a 3–5 line explanation. That step's check question is ad
 - The eval ran on both providers with 0 errored cases (`evals/results_groq.json`, `evals/results_gemini.json`).
 - Every README and INTERVIEW number was cross-checked against those files: the Hinglish split, the failing case ids, the test names, `MAX_STEPS`, `TIMEOUT_S`, `extra="forbid"`, `textContent`, and the cookie flags.
 - The README marks the `textContent` rule as checked by reading the code, because it has no automated test.
-- Nothing is committed yet: commits happen only when Purav asks.
+- Committed and pushed 2026-12-11 to github.com/puravbhatt0504/munshi (public), with pytest CI.
+
+## v1.1 Measure, fix, re-measure (2026-12-11)
+
+Goal: fix Groq's two eval failures and the "check all invoices" tool gap, with before/after numbers from the same cases.
+
+| Change | File / name | Example | Check |
+|---|---|---|---|
+| Calendar in the prompt, built in code | `agent.calendar(today, days=14)` | `calendar(2026-12-10)` → `Thu 2026-12-10  today` … `Thu 2026-12-24`; no `Fri 2026-12-25` | `test_calendar_in_system_prompt` |
+| Approval hint in each approval tool's description | `tools.APPROVAL_HINT`, `tool_schemas()` | `apply_leave` description ends "…call it directly instead of asking the user to confirm." | `test_approval_hint_only_on_data_changing_tools` |
+| Read-only invoice list (finance, no approval) | `tools.list_invoices`, `ListInvoicesArgs` | Imran → 3 rows `(1, INV-1001, Sharma Stationers)…`; Asha → "list_invoices requires role finance"; no raw text | `test_list_invoices_is_finance_only_and_never_shows_raw_text` |
+| Accept Gemini's extraction shapes | `invoice.extract_fields`, `InvoiceFields.notes: str \| None` | `{"notes": null}` → valid; `[{...}]` → unwrapped; `[{...},{...}]` → ValidationError | `test_null_notes_from_gemini_are_accepted`, `test_single_object_wrapped_in_a_list_is_accepted`, `test_two_invoices_in_one_reply_is_rejected` |
+| Score outcome, not just intent | `eval.score` adds `ran_ok`; `run_case` records `tool_errors` | right tool + right args but `{"error": ...}` → `pass=False` | `test_right_tool_that_errors_does_not_pass` |
+| Retry transient errors inside extraction | `eval.run_case.ask` | a 503 in extraction is retried, not swallowed as a tool error | covered by the live re-run (no unit test: needs a real 503) |
+
+Edge cases: a two-invoice list is rejected, not silently truncated. `list_invoices` takes no arguments (`extra="forbid"` still applies).
+
+Measured (details in README "v1.1: measure, fix, re-measure"). Done 2026-12-11, 72 tests pass:
+- Groq `lv-08` and `hl-03`, 5 runs each on v1 code vs the fixed code.
+- Gemini extraction validity, 15 raw outputs scored by the v1 parser and the new parser.
+- Full 32-case eval on both providers.
+- Results: `lv-08` 0/5 → 5/5; extraction 6/15 → 15/15; full eval Groq 22/22 and Gemini 22/22 normal cases fully passed, 0 errored. `hl-03` passed 5/5 on v1 code too, so the approval hint's effect is unproven.
 
 ## v2 roadmap (README only, not built)
 MCP server exposing the tools · Telegram bot · trace viewer UI for past sessions (from the audit table) · virtual EA (calendar and email drafts, draft-only).

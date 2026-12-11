@@ -25,6 +25,16 @@ def n_leaves(conn):
     return conn.execute("SELECT COUNT(*) FROM leaves").fetchone()[0]
 
 
+def test_calendar_in_system_prompt():
+    s, _ = session("rohan", "hi")
+    prompt = s.messages[0]["content"]
+    assert "Thu 2026-12-10  today" in prompt
+    assert "Fri 2026-12-11  tomorrow (kal)" in prompt
+    assert "Sat 2026-12-12  day after tomorrow (parso)" in prompt
+    assert "Mon 2026-12-14\n" in prompt and "Thu 2026-12-24" in prompt  # 14 days ahead
+    assert "Fri 2026-12-25" not in prompt
+
+
 def test_plain_text_reply_ends_the_turn():  # also the clarifying-question path
     s, conn = session("rohan", "Kis din ki chhutti chahiye?")
     turn = s.send("leave chahiye")

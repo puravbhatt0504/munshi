@@ -58,6 +58,10 @@ class CheckInvoiceArgs(Args):
     invoice_id: int
 
 
+class ListInvoicesArgs(Args):
+    pass
+
+
 def find_employee(conn, name: str) -> sqlite3.Row | None:
     """'Priya', 'priya', or 'Priya Singh' all find Priya."""
     first = name.strip().split()[0].lower() if name.strip() else ""
@@ -124,6 +128,15 @@ def check_invoice_against_po(ctx: Ctx, a: CheckInvoiceArgs) -> dict:
     return verify(ctx.conn, a.invoice_id, ctx.ask)
 
 
+def list_invoices(ctx: Ctx, a: ListInvoicesArgs) -> dict:
+    # Metadata only. raw_text (where vendors can write anything) never goes to the model.
+    rows = ctx.conn.execute(
+        "SELECT i.id, i.invoice_no, i.po_no, i.received_on, p.vendor FROM invoices i "
+        "LEFT JOIN purchase_orders p ON p.po_no = i.po_no ORDER BY i.id")
+    return {"invoices": [{"invoice_id": r["id"], "invoice_no": r["invoice_no"], "po_no": r["po_no"],
+                          "vendor": r["vendor"], "received_on": r["received_on"]} for r in rows]}
+
+
 # --- registry ---
 
 ALL = ("employee", "manager", "finance")
@@ -152,12 +165,21 @@ TOOLS: dict[str, Tool] = {
                         "Change the status of a task assigned to you."),
     "check_invoice_against_po": Tool(check_invoice_against_po, CheckInvoiceArgs, ("finance",), False,
                                      "Check an invoice against its purchase order and report any mismatches."),
+    "list_invoices": Tool(list_invoices, ListInvoicesArgs, ("finance",), False,
+                          "List received invoices with their ids, numbers, PO and vendor. "
+                          "Use it to find invoice ids before checking them."),
 }
+
+# Added to every approval tool's description, where the model decides to call it.
+# v1 had this only in the system prompt, and Groq still asked "are you sure?" in text sometimes.
+APPROVAL_HINT = (" This changes data: the app shows the user a Confirm button before it runs, "
+                 "so call it directly instead of asking the user to confirm.")
 
 
 def tool_schemas() -> list[dict]:
     """The tool list in OpenAI format, built from the pydantic models."""
     return [{"type": "function",
-             "function": {"name": name, "description": t.description,
+             "function": {"name": name,
+                          "description": t.description + (APPROVAL_HINT if t.requires_approval else ""),
                           "parameters": t.args_model.model_json_schema()}}
             for name, t in TOOLS.items()]
