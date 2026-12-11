@@ -1,7 +1,8 @@
 import json
 from pathlib import Path
 
-from munshi.eval import args_match, score
+from fakes import FakeLLM
+from munshi.eval import aggregate, args_match, run_case, score
 from munshi.tools import TOOLS
 
 
@@ -63,7 +64,37 @@ def test_errored_cases_are_excluded_from_metrics():
 def test_cases_file_is_well_formed():
     lines = (Path(__file__).parent.parent / "evals" / "cases.jsonl").read_text(encoding="utf-8").splitlines()
     cases = [json.loads(line) for line in lines if line.strip()]
-    assert len({c["id"] for c in cases}) == len(cases) == 32
+    assert len({c["id"] for c in cases}) == len(cases) == 48
     for c in cases:
         assert c["user"] in ("asha", "rohan", "priya", "karan", "neha", "imran")
+        assert ("message" in c) != ("messages" in c), c["id"]
         assert c["expect"].get("clarify") or c["expect"]["tool"] in TOOLS
+
+
+def test_multi_turn_case_sends_every_message():
+    case = {"id": "mt", "user": "rohan", "messages": ["leave chahiye", "18 December, ek din"],
+            "expect": {"tool": "apply_leave", "args": {"start": "2026-12-18"}}}
+    fake = FakeLLM("Kis din?", [("apply_leave", {"start": "2026-12-18", "end": "2026-12-18", "reason": "shaadi"})], "Done")
+    r = run_case(case, "fake", chat_fn=fake)
+    assert r["pass"] and r["requested"] == [("apply_leave", {"start": "2026-12-18", "end": "2026-12-18", "reason": "shaadi"})]
+    assert [m["content"] for m in fake.seen[-1] if m["role"] == "user"] == ["leave chahiye", "18 December, ek din"]
+
+
+def test_min_calls():
+    case = {"expect": {"tool": "check_invoice_against_po", "args": {}, "min_calls": 3}}
+    ok = lambda i: ("check_invoice_against_po", {"invoice_id": i}, "allowed", {"verdict": "MATCH"})  # noqa: E731
+    two = [ok(1), ok(2)]
+    req = [(t, a) for t, a, _, _ in two]
+    assert not score(case, req, two, "done")["pass"]
+    three = two + [ok(3)]
+    assert score(case, req + [("check_invoice_against_po", {"invoice_id": 3})], three, "done")["pass"]
+
+
+def test_aggregate_mean_range_and_flaky_cases():
+    def r(i, kind="normal", ok=True):
+        return {"id": i, "kind": kind, "pass": ok, "latency_s": 1.0}
+    runs = [[r("a"), r("b")], [r("a"), r("b", ok=False)], [r("a"), {"id": "b", "kind": "normal", "pass": False, "error": "503"}]]
+    table = aggregate(runs)
+    assert "| Normal cases fully passed | 2/2, 1/2, 1/1 | 83.3% | 50–100% |" in table
+    assert "| Cases errored (excluded) | | 1 total | |" in table
+    assert table.endswith("Cases that failed in at least one run (failed/runs): b (1/2)")

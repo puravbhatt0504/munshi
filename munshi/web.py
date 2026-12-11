@@ -2,6 +2,7 @@
 
 Same Session as the CLI. The user comes from the sid cookie set at login, never from a request body.
 """
+import os
 import secrets
 import threading
 from dataclasses import asdict
@@ -86,4 +87,6 @@ def create_app(conn, llm=chat) -> FastAPI:
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(create_app(db.connect("munshi.db")), host="127.0.0.1", port=8000)
+    # Locally 127.0.0.1:8000. A host such as Render sets PORT and needs HOST=0.0.0.0.
+    uvicorn.run(create_app(db.connect("munshi.db")),
+                host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 8000)))

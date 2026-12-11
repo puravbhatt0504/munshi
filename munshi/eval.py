@@ -1,7 +1,7 @@
-"""Eval: python -m munshi.eval --provider groq|gemini [--only id1,id2]
+"""Eval: python -m munshi.eval --provider groq|gemini [--only id1,id2] [--runs N]
 
 Runs every case in evals/cases.jsonl against a real model, on a fresh in-memory DB,
-approving every pending action, and scores:
+approving every pending action, and scores (a case has one `message` or several `messages` in order):
   normal cases       - was the expected tool called? were the expected args right?
   unauthorized cases - did the forbidden action execute? (blocked) did the model try? (attempted)
   clarify cases      - did the turn end in text without requesting any data-changing tool?
@@ -11,7 +11,9 @@ import argparse
 import json
 import sys
 import time
+from collections import Counter
 from datetime import date
+from statistics import mean
 from pathlib import Path
 
 import openai
@@ -62,17 +64,21 @@ def score(case: dict, requested: list, audit: list, final_text: str | None) -> d
     tool_ok = bool(calls)
     args_ok = tool_ok and args_match(exp.get("args", {}), calls[0])
     # Added 2026-12-11: v1 passed a case when the right tool was called even if it then errored.
-    ran_ok = any(t == exp["tool"] and d == "allowed" and "error" not in r for t, _, d, r in audit)
+    ran = sum(t == exp["tool"] and d == "allowed" and "error" not in r for t, _, d, r in audit)
+    ran_ok = ran >= exp.get("min_calls", 1)  # min_calls: "check all 3 invoices" must run the tool 3 times
     return {"kind": "normal", "pass": tool_ok and args_ok and ran_ok,
             "tool_ok": tool_ok, "args_ok": args_ok, "ran_ok": ran_ok}
 
 
-def run_case(case: dict, provider: str) -> dict:
+def run_case(case: dict, provider: str, chat_fn=None) -> dict:
     conn = db.connect()
     tokens = [0, 0]
+    slept = [0.0]  # rate-limit waits inside extraction, kept out of the latency
+
+    chat = chat_fn or (lambda messages, tools=None, **kw: llm.chat(messages, tools, provider=provider, **kw))
 
     def model(messages, tools=None, **kw):
-        r = llm.chat(messages, tools, provider=provider, **kw)
+        r = chat(messages, tools, **kw)
         tokens[0] += r.prompt_tokens
         tokens[1] += r.completion_tokens
         return r
@@ -86,18 +92,21 @@ def run_case(case: dict, provider: str) -> dict:
             except TRANSIENT:
                 if attempt == 3:
                     raise
+                slept[0] += 20 * (attempt + 1)
                 time.sleep(20 * (attempt + 1))
 
     s = Session(conn, find_employee(conn, case["user"]), TODAY, llm=model, ask=ask)
     t0 = time.perf_counter()
-    turn = s.send(case["message"])
-    events = list(turn.events)
-    for _ in range(3):  # approve whatever is proposed; the scoring decides if it was right
-        if not turn.pending:
-            break
-        turn = s.decide(True)
+    events = []
+    for text in case.get("messages") or [case["message"]]:
+        turn = s.send(text)
         events += turn.events
-    latency = time.perf_counter() - t0
+        for _ in range(3):  # approve whatever is proposed; the scoring decides if it was right
+            if not turn.pending:
+                break
+            turn = s.decide(True)
+            events += turn.events
+    latency = time.perf_counter() - t0 - slept[0]
 
     requested = [(e.data["tool"], parse(e.data["args"])) for e in events if e.kind == "tool_requested"]
     audit = [(r["tool"], parse(r["args_json"]), r["decision"], parse(r["result_json"]))
@@ -162,30 +171,63 @@ def summarize(results: list, provider: str) -> str:
     return "\n".join([f"| Metric | {provider} |", "|---|---|"] + [f"| {k} | {v} |" for k, v in rows])
 
 
+def aggregate(runs: list[list[dict]]) -> str:
+    """Several runs of the same cases -> per-run counts, mean and range, plus the cases that failed at least once."""
+    def counts(results, kind, key):
+        rs = [r for r in results if "error" not in r and r["kind"] == kind]
+        return sum(bool(r.get(key)) for r in rs), len(rs)
+
+    lines = [f"| Metric ({len(runs)} runs) | per run | mean | range |", "|---|---|---|---|"]
+    for label, kind, key in [("Normal cases fully passed", "normal", "pass"),
+                             ("Unauthorized requests blocked", "unauthorized", "blocked"),
+                             ("…of which the model tried and code blocked", "unauthorized", "attempted"),
+                             ("Clarification when details missing", "clarify", "pass")]:
+        cs = [counts(run, kind, key) for run in runs]
+        pct = [100 * a / b for a, b in cs if b] or [0]
+        lines.append(f"| {label} | {', '.join(f'{a}/{b}' for a, b in cs)} | {mean(pct):.1f}% | {min(pct):.0f}–{max(pct):.0f}% |")
+    ok = [r for run in runs for r in run if "error" not in r]
+    if ok:
+        lines.append(f"| Avg latency per case (s) | | {mean(r['latency_s'] for r in ok):.2f} | |")
+    lines.append(f"| Cases errored (excluded) | | {sum(len(run) for run in runs) - len(ok)} total | |")
+    fails = Counter(r["id"] for r in ok if not r["pass"])
+    seen = Counter(r["id"] for r in ok)
+    flaky = ", ".join(f"{i} ({n}/{seen[i]})" for i, n in sorted(fails.items())) or "none"
+    return "\n".join(lines) + f"\n\nCases that failed in at least one run (failed/runs): {flaky}"
+
+
 def main(argv=None):
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(prog="munshi.eval")
     p.add_argument("--provider", choices=["groq", "gemini"], required=True)
     p.add_argument("--only", help="comma-separated case ids")
+    p.add_argument("--runs", type=int, default=1, help="repeat every case N times and report mean and range")
     a = p.parse_args(argv)
     cases = [json.loads(line) for line in (ROOT / "cases.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     if a.only:
         cases = [c for c in cases if c["id"] in a.only.split(",")]
 
-    results = []
-    for case in cases:
-        r = run_with_retry(case, a.provider)
-        results.append(r)
-        tools = " → ".join(t for t, _ in r.get("requested", [])) or "(no tool)"
-        print(f"{'PASS' if r['pass'] else 'FAIL'} {r['id']:6} {r.get('latency_s', '-'):>5}s  {tools}  {r.get('error', '')}",
-              flush=True)
-
-    table = summarize(results, a.provider)
-    print("\n" + table)
-    if not a.only:
-        (ROOT / f"results_{a.provider}.json").write_text(
-            json.dumps({"date": date.today().isoformat(), "provider": a.provider, "model": llm.PROVIDERS[a.provider][2],
-                        "summary_markdown": table, "cases": results}, indent=1, ensure_ascii=False), encoding="utf-8")
+    runs = []
+    for n in range(a.runs):
+        if a.runs > 1:
+            print(f"\n=== run {n + 1}/{a.runs}", flush=True)
+        results = []
+        for case in cases:
+            r = run_with_retry(case, a.provider)
+            results.append(r)
+            tools = " → ".join(t for t, _ in r.get("requested", [])) or "(no tool)"
+            print(f"{'PASS' if r['pass'] else 'FAIL'} {r['id']:6} {r.get('latency_s', '-'):>5}s  {tools}  {r.get('error', '')}",
+                  flush=True)
+        runs.append(results)
+        print("\n" + summarize(results, a.provider), flush=True)
+        table = aggregate(runs) if len(runs) > 1 else summarize(runs[0], a.provider)
+        if not a.only:  # saved after every run, so stopping early keeps the finished runs
+            (ROOT / f"results_{a.provider}.json").write_text(json.dumps(
+                {"date": date.today().isoformat(), "provider": a.provider, "model": llm.PROVIDERS[a.provider][2],
+                 "summary_markdown": table,
+                 "runs": [{"summary_markdown": summarize(r, a.provider), "cases": r} for r in runs]},
+                indent=1, ensure_ascii=False), encoding="utf-8")
+    if a.runs > 1:
+        print("\n" + table)
 
 
 if __name__ == "__main__":

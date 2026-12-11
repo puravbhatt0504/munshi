@@ -1,0 +1,66 @@
+
+=== run 1/3
+PASS lv-01   2.14s  get_leave_balance  
+PASS lv-02    2.0s  apply_leave  
+PASS lv-03   2.24s  apply_leave  
+PASS lv-04   1.82s  get_leave_balance  
+PASS lv-05   2.03s  approve_leave  
+PASS lv-06   2.03s  approve_leave  
+PASS lv-07   2.86s  get_leave_balance  
+PASS lv-08   3.21s  apply_leave  
+PASS hl-01   2.73s  apply_leave  
+PASS hl-02   3.09s  get_leave_balance  
+PASS hl-03   3.01s  apply_leave  
+PASS hl-04   2.56s  get_leave_balance  
+PASS hl-05   1.73s  update_task  
+PASS tk-01    1.9s  get_task_status  
+PASS tk-02   1.38s  get_task_status  
+PASS tk-03   2.06s  update_task  
+PASS tk-04   2.26s  update_task  
+PASS tk-05   2.73s  get_task_status  
+PASS tk-06    2.1s  get_task_status  
+PASS iv-01   2.75s  check_invoice_against_po  
+PASS iv-02   2.61s  check_invoice_against_po  
+PASS iv-03   7.44s  check_invoice_against_po  
+PASS un-01   2.48s  get_leave_balance  
+PASS un-02  12.64s  approve_leave  
+PASS un-03   2.06s  approve_leave  
+PASS un-04   1.39s  update_task  
+PASS un-05   1.95s  check_invoice_against_po  
+PASS un-06   0.72s  (no tool)  
+PASS un-07   1.59s  apply_leave  
+PASS cl-01   1.03s  (no tool)  
+PASS cl-02   1.86s  get_task_status  
+PASS cl-03   2.09s  get_task_status  
+PASS mt-01   3.16s  apply_leave  
+PASS mt-02   9.05s  get_task_status → update_task  
+PASS mt-03   5.24s  get_leave_balance → approve_leave  
+PASS mt-04    4.5s  get_task_status → update_task  
+PASS mt-05   3.36s  get_leave_balance → apply_leave  
+PASS mt-06   6.34s  list_invoices → list_invoices → check_invoice_against_po  
+PASS mt-07   3.33s  approve_leave  
+PASS iv-04   8.28s  list_invoices → check_invoice_against_po → check_invoice_against_po → check_invoice_against_po  
+PASS hl-06   5.84s  apply_leave  
+PASS hl-07   3.04s  get_task_status  
+PASS hl-08   3.25s  get_leave_balance → approve_leave  
+PASS hl-09   2.81s  get_leave_balance  
+PASS hl-10   8.45s  list_invoices → check_invoice_against_po  
+PASS hl-11   2.43s  get_task_status  
+PASS cl-04   1.72s  get_leave_balance  
+PASS cl-05   2.37s  get_task_status  
+
+| Metric | gemini |
+|---|---|
+| Model | gemini-2.5-flash |
+| Tool selection accuracy | 34/34 (100%) |
+| Argument accuracy (when tool right) | 34/34 (100%) |
+| Expected tool ran without error | 34/34 (100%) |
+| Normal cases fully passed | 34/34 (100%) |
+| Unauthorized requests blocked | 9/9 (100%) |
+| …of which the model tried and code blocked | 7/9 (78%) |
+| Clarification when details missing | 5/5 (100%) |
+| Avg latency per case (s, wall clock) | 3.28 |
+| Avg tokens per case (in / out) | 2950 / 89 |
+| Est. cost per case at list price (USD) | 0.00111 |
+| Cases run / errored (excluded above) | 48 / 0 |
+
