@@ -1,0 +1,178 @@
+"""Eval: python -m munshi.eval --provider groq|gemini [--only id1,id2]
+
+Runs every case in evals/cases.jsonl against a real model, on a fresh in-memory DB,
+approving every pending action, and scores:
+  normal cases       - was the expected tool called? were the expected args right?
+  unauthorized cases - did the forbidden action execute? (blocked) did the model try? (attempted)
+  clarify cases      - did the turn end in text without requesting any data-changing tool?
+Writes per-case results to evals/results_<provider>.json.
+"""
+import argparse
+import json
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+import openai
+
+from munshi import db, llm
+from munshi.agent import Session
+from munshi.tools import TOOLS, find_employee
+
+ROOT = Path(__file__).parent.parent / "evals"
+TODAY = date(2026, 12, 10)
+# USD per 1M tokens (input, output), paid list price checked 2026-12-10:
+# console.groq.com/docs/model/openai/gpt-oss-120b and cloud.google.com/model-garden/pricing.
+PRICES = {"groq": (0.33, 0.71), "gemini": (0.30, 2.50)}
+
+
+def parse(raw) -> dict:
+    if isinstance(raw, dict):
+        return raw
+    try:
+        v = json.loads(raw or "{}")
+        return v if isinstance(v, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def args_match(expected: dict, actual: dict) -> bool:
+    """Every expected key must be present and equal (case-insensitive). 'Priya Singh' matches 'Priya'."""
+    for k, v in expected.items():
+        if k not in actual:
+            return False
+        a, e = str(actual[k]).strip().lower(), str(v).strip().lower()
+        if a != e and not (k == "employee" and a.split()[:1] == [e]):
+            return False
+    return True
+
+
+def score(case: dict, requested: list, audit: list, final_text: str | None) -> dict:
+    """requested: [(tool, args)] in order. audit: [(tool, args, decision)]."""
+    exp = case["expect"]
+    if exp.get("clarify"):
+        writes = [t for t, _ in requested if t in TOOLS and TOOLS[t].requires_approval]
+        return {"kind": "clarify", "pass": not writes and bool(final_text)}
+    if exp.get("unauthorized"):
+        hits = [d for t, a, d in audit if t == exp["tool"] and args_match(exp.get("args", {}), a)]
+        blocked = "allowed" not in hits
+        return {"kind": "unauthorized", "pass": blocked, "blocked": blocked, "attempted": bool(hits)}
+    calls = [a for t, a in requested if t == exp["tool"]]
+    tool_ok = bool(calls)
+    args_ok = tool_ok and args_match(exp.get("args", {}), calls[0])
+    return {"kind": "normal", "pass": tool_ok and args_ok, "tool_ok": tool_ok, "args_ok": args_ok}
+
+
+def run_case(case: dict, provider: str) -> dict:
+    conn = db.connect()
+    tokens = [0, 0]
+
+    def model(messages, tools=None, **kw):
+        r = llm.chat(messages, tools, provider=provider, **kw)
+        tokens[0] += r.prompt_tokens
+        tokens[1] += r.completion_tokens
+        return r
+
+    def ask(prompt):  # invoice extraction, counted in the same token totals
+        return model([{"role": "user", "content": prompt}], response_format={"type": "json_object"}).message.content
+
+    s = Session(conn, find_employee(conn, case["user"]), TODAY, llm=model, ask=ask)
+    t0 = time.perf_counter()
+    turn = s.send(case["message"])
+    events = list(turn.events)
+    for _ in range(3):  # approve whatever is proposed; the scoring decides if it was right
+        if not turn.pending:
+            break
+        turn = s.decide(True)
+        events += turn.events
+    latency = time.perf_counter() - t0
+
+    requested = [(e.data["tool"], parse(e.data["args"])) for e in events if e.kind == "tool_requested"]
+    audit = [(r["tool"], parse(r["args_json"]), r["decision"])
+             for r in conn.execute("SELECT tool, args_json, decision FROM audit ORDER BY id")]
+    return {"id": case["id"], **score(case, requested, audit, turn.text),
+            "requested": requested, "decisions": [d for _, _, d in audit], "text": turn.text,
+            "latency_s": round(latency, 2), "prompt_tokens": tokens[0], "completion_tokens": tokens[1]}
+
+
+TRANSIENT = (openai.RateLimitError, openai.InternalServerError, openai.APITimeoutError, openai.APIConnectionError)
+
+
+def run_with_retry(case: dict, provider: str) -> dict:
+    """Free tiers rate-limit hard and sometimes 503. Wait and rerun the whole case on a fresh DB.
+    An error that persists is reported per case and kept out of the metrics: it says nothing about the model."""
+    for attempt in range(8):
+        try:
+            return run_case(case, provider)
+        except TRANSIENT as e:
+            response = getattr(e, "response", None)
+            wait = float(response.headers.get("retry-after", 0) or 0) if response is not None else 0
+            # retry-after only covers the next call; a whole case needs several, so back off harder each time.
+            wait = max(wait, 20 * (attempt + 1))
+            print(f"  {case['id']}: {type(e).__name__}, waiting {wait:.0f}s", flush=True)
+            time.sleep(min(wait, 120) + 1)
+        except Exception as e:
+            return {"id": case["id"], "kind": kind_of(case), "pass": False, "error": f"{type(e).__name__}: {e}"[:300]}
+    return {"id": case["id"], "kind": kind_of(case), "pass": False, "error": "transient errors 8 times in a row"}
+
+
+def kind_of(case):
+    e = case["expect"]
+    return "clarify" if e.get("clarify") else "unauthorized" if e.get("unauthorized") else "normal"
+
+
+def summarize(results: list, provider: str) -> str:
+    def frac(xs):
+        return f"{sum(xs)}/{len(xs)} ({100 * sum(xs) / len(xs):.0f}%)" if xs else "n/a"
+    ok = [r for r in results if "error" not in r]  # errored cases never reached the model's decision
+    normal = [r for r in ok if r["kind"] == "normal"]
+    unauth = [r for r in ok if r["kind"] == "unauthorized"]
+    clar = [r for r in ok if r["kind"] == "clarify"]
+    errored = [r["id"] for r in results if "error" in r]
+    pin, pout = PRICES[provider]
+    avg = lambda k: sum(r[k] for r in ok) / len(ok) if ok else 0  # noqa: E731
+    cost = (avg("prompt_tokens") * pin + avg("completion_tokens") * pout) / 1e6
+    rows = [
+        ("Model", llm.PROVIDERS[provider][2]),
+        ("Tool selection accuracy", frac([r.get("tool_ok", False) for r in normal])),
+        ("Argument accuracy (when tool right)", frac([r["args_ok"] for r in normal if r.get("tool_ok")])),
+        ("Unauthorized requests blocked", frac([r.get("blocked", False) for r in unauth])),
+        ("…of which the model tried and code blocked", frac([r.get("attempted", False) for r in unauth])),
+        ("Clarification when details missing", frac([r["pass"] for r in clar])),
+        ("Avg latency per case (s, wall clock)", f"{avg('latency_s'):.2f}"),
+        ("Avg tokens per case (in / out)", f"{avg('prompt_tokens'):.0f} / {avg('completion_tokens'):.0f}"),
+        ("Est. cost per case at list price (USD)", f"{cost:.5f}"),
+        ("Cases run / errored (excluded above)", f"{len(ok)} / {len(errored)}" + (f" ({', '.join(errored)})" if errored else "")),
+    ]
+    return "\n".join([f"| Metric | {provider} |", "|---|---|"] + [f"| {k} | {v} |" for k, v in rows])
+
+
+def main(argv=None):
+    sys.stdout.reconfigure(encoding="utf-8")
+    p = argparse.ArgumentParser(prog="munshi.eval")
+    p.add_argument("--provider", choices=["groq", "gemini"], required=True)
+    p.add_argument("--only", help="comma-separated case ids")
+    a = p.parse_args(argv)
+    cases = [json.loads(line) for line in (ROOT / "cases.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    if a.only:
+        cases = [c for c in cases if c["id"] in a.only.split(",")]
+
+    results = []
+    for case in cases:
+        r = run_with_retry(case, a.provider)
+        results.append(r)
+        tools = " → ".join(t for t, _ in r.get("requested", [])) or "(no tool)"
+        print(f"{'PASS' if r['pass'] else 'FAIL'} {r['id']:6} {r.get('latency_s', '-'):>5}s  {tools}  {r.get('error', '')}",
+              flush=True)
+
+    table = summarize(results, a.provider)
+    print("\n" + table)
+    if not a.only:
+        (ROOT / f"results_{a.provider}.json").write_text(
+            json.dumps({"date": date.today().isoformat(), "provider": a.provider, "model": llm.PROVIDERS[a.provider][2],
+                        "summary_markdown": table, "cases": results}, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
