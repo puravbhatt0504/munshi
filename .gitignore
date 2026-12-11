@@ -4,3 +4,7 @@ __pycache__/
 .venv/
 .claude/worktrees/
 .pytest_cache/
+
+# personal interview prep, kept local
+INTERVIEW.md
+INTERVIEW_backup.md
