@@ -365,5 +365,43 @@ Measured (details in README "v1.1: measure, fix, re-measure"). Done 2026-12-11, 
 - Full 32-case eval on both providers.
 - Results: `lv-08` 0/5 → 5/5; extraction 6/15 → 15/15; full eval Groq 22/22 and Gemini 22/22 normal cases fully passed, 0 errored. `hl-03` passed 5/5 on v1 code too, so the approval hint's effect is unproven.
 
+## v1.2 Eval rigor (2026-12-11)
+
+Goal: replace "one run, 32 cases" with several runs on more cases, reporting the mean, the range and which cases are flaky.
+
+| Change | File / name | Example | Check |
+|---|---|---|---|
+| Multi-turn cases | `cases.jsonl` key `messages: [..]` instead of `message`; `eval.run_case` sends each in order, approving after each; scored on all events of all turns | `{"messages": ["leave chahiye", "18 December, bas ek din"], "expect": {"tool": "apply_leave", "args": {"start": "2026-12-18"}}}` | `test_multi_turn_case_sends_every_message` (FakeLLM, no network) |
+| "Did it do all of them" | `expect.min_calls` in `eval.score` | "check all invoices" with `min_calls: 3` → fails if only 2 `check_invoice_against_po` calls ran OK | `test_min_calls` |
+| Repeated runs | `python -m munshi.eval --provider X --runs 3`; `eval.aggregate(runs)` | per run `46/47, 47/47, 45/47` → mean %, min–max %; "cases that failed in at least one run: lv-08 (1/3)" | `test_aggregate_mean_range_and_flaky_cases` |
+| 16 new cases | `evals/cases.jsonl` → 48 cases | 7 multi-turn (`mt-`), 6 Hinglish (`hl-06..11`), 1 "check all invoices" (`iv-04`), 2 clarify (`cl-04..05`) | `test_cases_file_is_well_formed` asserts 48 cases, valid users and tools |
+
+Edge cases: errored cases stay excluded per run, and the aggregate reports how many errored in total. A flaky case is one that passed in some runs and failed in others; a case that failed in every run is listed too.
+
+Status (2026-12-11): built, with the 3 tests above passing. Stopped by Purav after run 1 to build the MCP server and the deploy:
+- Gemini: one full 48-case run, 34/34 normal, 9/9 blocked (7 tried), 5/5 clarify, 0 errored (`evals/run1_gemini_2026-12-11.log`).
+- Groq: hit its free-tier daily token limit after 32 cases. Those 32 passed, and the 16 new cases passed in a check run earlier that day (`evals/run1_groq_2026-12-11_partial.log`, `evals/groq_new16_2026-12-11.log`): 34/34 normal, 9/9 blocked (8 tried), 5/5 clarify.
+- Not measured: 3-run mean and range. The runner now saves results after every run, so a stopped run keeps its finished runs.
+
+## v1.3 MCP server and a public demo (2026-12-11)
+
+Purav asked (2026-12-11) to stop the eval after run 1, build the MCP server, and deploy Munshi so he can show it. Eval rigor ends with one 48-case run per provider; the 3-run variance numbers were not measured.
+
+**MCP server** `munshi/mcp_server.py`, run as `python -m munshi.mcp_server --user imran [--db munshi.db]`.
+- `build_server(conn, user, today, ask=ask_json) -> MCPServer` registers one MCP tool per entry in `TOOLS` (7 tools), with the same descriptions.
+- Identity comes from `--user`, set by whoever configures the client. No tool has a `user` parameter.
+- Every call goes through `call()`: pydantic validation → `policy.authorize` → (approval) → execute → one `audit` row. The same rules as the chat loop.
+- Approval: data-changing tools ask the human through MCP **elicitation** ("Confirm: apply_leave(start=…)?"). Accept + confirm → re-check `authorize`, then run. Decline/cancel → audit `declined`, nothing runs. A client that can't elicit → refused, nothing runs. The model can never approve its own action.
+- Examples: Rohan `get_leave_balance(employee="Priya")` → `{"refused": "not allowed: Priya is not your direct report"}`; Rohan `apply_leave(2026-12-18, 2026-12-18, "x")` + human accepts → leave row added, audit `allowed`.
+- Checks (`tests/test_mcp.py`, in-process client, no network): the 7 tool names equal `TOOLS`; no tool schema has `user`; refusal is audited `denied`; accept runs; decline doesn't; a client without elicitation can't write.
+
+**Public demo (Render, free plan)**
+- `munshi/web.py` reads `HOST` and `PORT` from the environment (defaults `127.0.0.1:8000`, unchanged locally).
+- `render.yaml` blueprint: `pip install -r requirements.txt`, `python -m munshi.web`, `HOST=0.0.0.0`; `GROQ_API_KEY` and `GEMINI_API_KEY` are entered by Purav in Render's dashboard, never in the repo.
+- Free-plan behaviour to state in the README: it sleeps after ~15 minutes idle (first request is slow), and the disk is temporary, so the demo company resets on restart. Visitors share one demo company and use Purav's free-tier keys.
+- Check: after Purav deploys, `GET /users` on the public URL returns the 6 demo users, and one chat message gets a reply.
+
+Status (2026-12-11): MCP server built; `tests/test_mcp.py` 7 passed; 82 tests in total. Checked over real stdio with the client on both the 2025-11-25 (legacy) and 2026-07-28 protocols: the refusal came from code, the human was asked, the leave was created, and both calls were audited. A client without elicitation gets a framework error before Munshi's code runs, so that case has no audit row (README known limitation). `web.py` reads HOST/PORT, checked locally on port 8123. `render.yaml` and `.python-version` added. Deploy check pending until Purav creates the Render service.
+
 ## v2 roadmap (README only, not built)
 MCP server exposing the tools · Telegram bot · trace viewer UI for past sessions (from the audit table) · virtual EA (calendar and email drafts, draft-only).

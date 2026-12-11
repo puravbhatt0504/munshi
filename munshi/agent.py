@@ -166,8 +166,13 @@ class Session:
         self.messages.append({"role": "tool", "tool_call_id": call_id, "content": json.dumps(result)})
 
     def _audit(self, tool, args, decision, result):
-        self.ctx.conn.execute(
-            "INSERT INTO audit (ts, user, tool, args_json, decision, result_json) VALUES (?,?,?,?,?,?)",
-            (datetime.now(timezone.utc).isoformat(timespec="seconds"), self.ctx.user["first"], tool,
-             args if isinstance(args, str) else json.dumps(args), decision, json.dumps(result)))
-        self.ctx.conn.commit()
+        audit(self.ctx, tool, args, decision, result)
+
+
+def audit(ctx: Ctx, tool, args, decision, result):
+    """One row per tool call, from the chat loop and the MCP server alike."""
+    ctx.conn.execute(
+        "INSERT INTO audit (ts, user, tool, args_json, decision, result_json) VALUES (?,?,?,?,?,?)",
+        (datetime.now(timezone.utc).isoformat(timespec="seconds"), ctx.user["first"], tool,
+         args if isinstance(args, str) else json.dumps(args), decision, json.dumps(result)))
+    ctx.conn.commit()

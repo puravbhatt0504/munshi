@@ -1,0 +1,16 @@
+# Render blueprint: New > Blueprint > pick this repo. Render asks for the two keys; they never go in the repo.
+services:
+  - type: web
+    name: munshi
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m munshi.web
+    healthCheckPath: /users
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

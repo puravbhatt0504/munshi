@@ -1,0 +1,17 @@
+Groq dry run of the 16 new cases, 2026-12-11 (same code; latency then still included extraction retry waits)
+PASS mt-01   3.36s  apply_leave
+PASS mt-02   2.43s  get_task_status → update_task
+PASS mt-03   2.54s  get_leave_balance → approve_leave
+PASS mt-04   3.12s  update_task
+PASS mt-05   2.45s  get_leave_balance → apply_leave
+PASS mt-06  24.47s  list_invoices → check_invoice_against_po
+PASS mt-07    1.8s  approve_leave
+PASS iv-04   9.73s  list_invoices → check_invoice_against_po → check_invoice_against_po → check_invoice_against_po
+PASS hl-06   1.68s  apply_leave
+PASS hl-07   1.07s  get_task_status
+PASS hl-08   1.68s  get_leave_balance → approve_leave
+PASS hl-09   3.53s  approve_leave
+PASS hl-10   3.33s  check_invoice_against_po
+PASS hl-11   0.68s  get_task_status
+PASS cl-04   0.63s  (no tool)
+PASS cl-05    0.5s  (no tool)
