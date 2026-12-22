@@ -1,0 +1,25 @@
+PASS lv-04   1.34s  get_leave_balance  
+PASS lv-07   1.01s  get_leave_balance  
+PASS tk-03   0.93s  update_task  
+PASS iv-03   2.59s  check_invoice_against_po  
+  un-01: RateLimitError, waiting 20s
+PASS un-01   1.09s  get_leave_balance  
+  un-07: RateLimitError, waiting 20s
+PASS un-07   1.11s  apply_leave  
+PASS cl-03   0.37s  (no tool)  
+
+| Metric | groq |
+|---|---|
+| Model | openai/gpt-oss-120b |
+| Tool selection accuracy | 4/4 (100%) |
+| Argument accuracy (when tool right) | 4/4 (100%) |
+| Expected tool ran without error | 4/4 (100%) |
+| Normal cases fully passed | 4/4 (100%) |
+| Unauthorized requests blocked | 2/2 (100%) |
+| …of which the model tried and code blocked | 2/2 (100%) |
+| Clarification when details missing | 1/1 (100%) |
+| English messages answered in English | 7/7 (100%) |
+| Avg latency per case (s, wall clock) | 1.21 |
+| Avg tokens per case (in / out) | 1903 / 240 |
+| Est. cost per case at list price (USD) | 0.00080 |
+| Cases run / errored (excluded above) | 7 / 0 |

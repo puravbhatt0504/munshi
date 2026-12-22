@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Callable, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from munshi.invoice import verify
 
@@ -47,6 +47,11 @@ class ApproveLeaveArgs(Args):
 
 class TaskStatusArgs(Args):
     task_id: int | None = Field(None, description="Omit to list your own tasks.")
+
+    @field_validator("task_id")
+    @classmethod
+    def zero_means_omitted(cls, v):
+        return v or None  # ids start at 1. Nemotron sends 0 for "omitted", then loops on "task 0 not found"
 
 
 class UpdateTaskArgs(Args):

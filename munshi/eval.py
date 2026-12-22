@@ -19,7 +19,7 @@ from pathlib import Path
 import openai
 
 from munshi import db, llm
-from munshi.agent import Session
+from munshi.agent import Session, hindi_words, language
 from munshi.tools import TOOLS, find_employee
 
 ROOT = Path(__file__).parent.parent / "evals"
@@ -70,6 +70,14 @@ def score(case: dict, requested: list, audit: list, final_text: str | None) -> d
             "tool_ok": tool_ok, "args_ok": args_ok, "ran_ok": ran_ok}
 
 
+def lang_ok(case: dict, final_text: str | None) -> bool | None:
+    """Did an English message get an English reply? None (not scored) if any of the case's messages isn't English.
+    Kept apart from `pass`: a right action explained in the wrong language is a different failure."""
+    if any(language(m) != "English" for m in case.get("messages") or [case["message"]]):
+        return None
+    return language(final_text or "") != "Hindi in Devanagari script" and hindi_words(final_text or "") < 2
+
+
 def run_case(case: dict, provider: str, chat_fn=None) -> dict:
     conn = db.connect()
     tokens = [0, 0]
@@ -111,7 +119,7 @@ def run_case(case: dict, provider: str, chat_fn=None) -> dict:
     requested = [(e.data["tool"], parse(e.data["args"])) for e in events if e.kind == "tool_requested"]
     audit = [(r["tool"], parse(r["args_json"]), r["decision"], parse(r["result_json"]))
              for r in conn.execute("SELECT tool, args_json, decision, result_json FROM audit ORDER BY id")]
-    return {"id": case["id"], **score(case, requested, audit, turn.text),
+    return {"id": case["id"], **score(case, requested, audit, turn.text), "lang_ok": lang_ok(case, turn.text),
             "requested": requested, "decisions": [d for _, _, d, _ in audit],
             "tool_errors": [r["error"] for _, _, _, r in audit if "error" in r], "text": turn.text,
             "latency_s": round(latency, 2), "prompt_tokens": tokens[0], "completion_tokens": tokens[1]}
@@ -163,6 +171,7 @@ def summarize(results: list, provider: str) -> str:
         ("Unauthorized requests blocked", frac([r.get("blocked", False) for r in unauth])),
         ("…of which the model tried and code blocked", frac([r.get("attempted", False) for r in unauth])),
         ("Clarification when details missing", frac([r["pass"] for r in clar])),
+        ("English messages answered in English", frac([r["lang_ok"] for r in ok if r.get("lang_ok") is not None])),
         ("Avg latency per case (s, wall clock)", f"{avg('latency_s'):.2f}"),
         ("Avg tokens per case (in / out)", f"{avg('prompt_tokens'):.0f} / {avg('completion_tokens'):.0f}"),
         ("Est. cost per case at list price (USD)", f"{cost:.5f}"),
@@ -186,6 +195,11 @@ def aggregate(runs: list[list[dict]]) -> str:
         pct = [100 * a / b for a, b in cs if b] or [0]
         lines.append(f"| {label} | {', '.join(f'{a}/{b}' for a, b in cs)} | {mean(pct):.1f}% | {min(pct):.0f}–{max(pct):.0f}% |")
     ok = [r for run in runs for r in run if "error" not in r]
+    langs = [[r["lang_ok"] for r in run if r.get("lang_ok") is not None] for run in runs]
+    if all(langs):
+        pct = [100 * sum(x) / len(x) for x in langs]
+        lines.append(f"| English messages answered in English | {', '.join(f'{sum(x)}/{len(x)}' for x in langs)} "
+                     f"| {mean(pct):.1f}% | {min(pct):.0f}–{max(pct):.0f}% |")
     if ok:
         lines.append(f"| Avg latency per case (s) | | {mean(r['latency_s'] for r in ok):.2f} | |")
     lines.append(f"| Cases errored (excluded) | | {sum(len(run) for run in runs) - len(ok)} total | |")

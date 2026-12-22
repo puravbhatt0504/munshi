@@ -5,7 +5,7 @@ import pytest
 
 from fakes import FakeLLM
 from munshi import db
-from munshi.agent import Session
+from munshi.agent import Session, language
 from munshi.tools import find_employee
 
 TODAY = date(2026, 12, 10)
@@ -166,3 +166,26 @@ def test_every_tool_call_is_audited_once():
     s.decide(True)
     assert audit(conn) == [("get_leave_balance", "allowed"), ("get_leave_balance", "denied"),
                            ("approve_leave", "allowed")]
+
+
+def test_language_is_decided_in_code():
+    assert language("I need leave tomorrow") == language("hi") == "English"
+    assert language("kal ki chhutti chahiye") == language("leave chahiye") == "Hinglish (Hindi in Roman letters)"
+    assert language("\u0915\u0932 \u091b\u0941\u091f\u094d\u091f\u0940") == "Hindi in Devanagari script"
+    # a short answer keeps the conversation's language; a full English sentence switches it
+    assert language("18 December", previous="Hinglish (Hindi in Roman letters)").startswith("Hinglish")
+    assert language("What are my tasks today?", previous="Hinglish (Hindi in Roman letters)") == "English"
+
+
+def test_reply_language_is_told_to_the_model_each_turn():
+    s, _ = session("rohan", "ok")
+    s.send("kal ki chhutti chahiye")
+    assert s.messages[0]["content"].endswith("Write your reply in Hinglish (Hindi in Roman letters).")
+    s.send("What are my tasks today?")
+    assert s.messages[0]["content"].endswith("Write your reply in English.")
+
+
+def test_task_id_zero_means_my_tasks():  # Nemotron sends 0 instead of leaving it out
+    s, _ = session("rohan", [("get_task_status", {"task_id": 0})], "ok")
+    result = [e for e in s.send("What are my tasks?").events if e.kind == "executed"][0].data["result"]
+    assert [t["task_id"] for t in result["tasks"]] == [1, 2]

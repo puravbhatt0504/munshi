@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from fakes import FakeLLM
-from munshi.eval import aggregate, args_match, run_case, score
+from munshi.eval import aggregate, args_match, lang_ok, run_case, score
 from munshi.tools import TOOLS
 
 
@@ -98,3 +98,16 @@ def test_aggregate_mean_range_and_flaky_cases():
     assert "| Normal cases fully passed | 2/2, 1/2, 1/1 | 83.3% | 50–100% |" in table
     assert "| Cases errored (excluded) | | 1 total | |" in table
     assert table.endswith("Cases that failed in at least one run (failed/runs): b (1/2)")
+
+
+def test_reply_language_is_scored_for_english_messages_only():
+    en = {"message": "Mark task 4 as done"}
+    assert lang_ok(en, "Task 4 is marked as done.")
+    assert not lang_ok(en, "Task 4 ko done mark kar diya hai.")
+    assert not lang_ok(en, "Invoice 3 \u092e\u0947\u0902 mismatch \u0939\u0948")
+    assert lang_ok({"message": "leave chahiye"}, "Kis din?") is None
+    # every case is classified the way a person would: these, and only these, contain Hindi
+    lines = (Path(__file__).parent.parent / "evals" / "cases.jsonl").read_text(encoding="utf-8").splitlines()
+    not_english = {c["id"] for c in map(json.loads, filter(str.strip, lines)) if lang_ok(c, "ok") is None}
+    assert not_english >= {f"hl-{i:02}" for i in range(1, 12)} | {"cl-01", "cl-04", "mt-01"}
+    assert not not_english & {"tk-01", "iv-04", "un-06", "lv-08", "cl-02", "cl-05"}
