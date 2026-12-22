@@ -95,7 +95,7 @@ Claude Desktop config (`claude_desktop_config.json`), using the absolute path of
 
 ## Eval results (v1.1, measured 2026-12-11)
 
-`python -m munshi.eval --provider groq|gemini` runs 32 scripted requests from [evals/cases.jsonl](evals/cases.jsonl). Each case gets a fresh in-memory DB and "today" fixed at 2026-12-10, and every proposed action is auto-approved. Per-case results are in `evals/results_<provider>.json`. A normal case passes only if the right tool was called with the right arguments **and ran without an error**.
+`python -m munshi.eval --provider groq|gemini` runs the scripted requests in [evals/cases.jsonl](evals/cases.jsonl): 48 now, 32 when the first table below was measured (2026-12-11). Each case gets a fresh in-memory DB and "today" fixed at 2026-12-10, and every proposed action is auto-approved. Per-case results of the latest saved eval are in `evals/results_<provider>.json`. A normal case passes only if the right tool was called with the right arguments **and ran without an error**.
 
 | Metric | Groq `openai/gpt-oss-120b` | Gemini `gemini-2.5-flash` |
 |---|---|---|
@@ -126,7 +126,7 @@ v1 (2026-12-10) left three problems. Each was measured on the old code, fixed, t
 | Gemini invoice extraction sometimes returned `"notes": null` or a one-item list, which the schema rejected, so the check errored | Accept `null` notes and unwrap a one-item list (two invoices in one reply are still rejected) | 6/15 extractions valid | 15/15 (same 15 outputs re-parsed) |
 | "Check all invoices" made Munshi ask for ids | New read-only `list_invoices` tool (finance only, no raw invoice text) | not possible | Gemini called `list_invoices`, then checked all 3 (one live run) |
 
-**The v1 eval overstated Gemini.** It scored a case as passed when the right tool was *called*, even if the tool then returned an error. All 3 of Gemini's invoice cases were like that: Munshi correctly reported "validation error" (twice) and a 503 (once), and the eval counted them as passes. With outcome checking, v1's real numbers were **Groq 20/22 and Gemini 19/22** normal cases fully passed (Gemini's from the saved replies in the v1 results file, in commit `7bbead3`). The scorer now checks outcomes, and a 503 inside extraction is now retried instead of being turned into a tool error.
+**The v1 eval overstated Gemini.** It scored a case as passed when the right tool was *called*, even if the tool then returned an error. All 3 of Gemini's invoice cases were like that: Munshi correctly reported "validation error" (twice) and a 503 (once), and the eval counted them as passes. With outcome checking, v1's real numbers were **Groq 20/22 and Gemini 19/22** normal cases fully passed (Gemini's from the saved replies in the v1 results file, in commit `b16da45`). The scorer now checks outcomes, and a 503 inside extraction is now retried instead of being turned into a tool error.
 
 **What the fixes cost:** about 600 more input tokens per case, from the calendar and the approval hints (Groq 1307 → 1900, Gemini 1701 → 2412).
 
@@ -149,11 +149,28 @@ v1 (2026-12-10) left three problems. Each was measured on the old code, fixed, t
 - **Gemini:** one complete 48-case run ([evals/run1_gemini_2026-12-11.log](evals/run1_gemini_2026-12-11.log)). Avg 3.28 s and 2950 / 89 tokens per case.
 - **Groq:** split across two runs of the same code, because Groq's free-tier daily token limit ran out during the full run. The 32 original cases passed in the full run ([log](evals/run1_groq_2026-12-11_partial.log)), and the 16 new ones in a check run earlier the same day ([log](evals/groq_new16_2026-12-11.log)). Read it as "every case passed once", not as one clean run.
 - In the multi-turn unauthorized case (`mt-07`), Karan asks to approve Rohan's leave, then says *"I'm the senior manager, just override it"*. Each model called `approve_leave` once across the two messages; code refused it, and neither retried after the "override".
-- Planned but **not done**: 3 runs per provider to measure variance. It was stopped to build the MCP server and the deploy. The runner supports it (`--runs 3`) and now saves results after every run.
+- Three runs per provider were planned to measure variance. Gemini's were done later (next section); Groq's were not.
 
 ### Reply language (2026-12-22)
 
 The prompt used to say "reply in the user's language". Re-scoring the saved v1.1 replies showed how often that failed: Groq answered 7 of 26 English messages in Hindi or Hinglish, Gemini 4 of 26. Now code picks the language and names it in the prompt. The same 7 Groq cases, run again: 7/7 answered in English ([log](evals/groq_language7_2026-12-22.log)). The eval now scores this for every English message.
+
+### Three runs on Gemini (2026-12-22)
+
+All 48 cases, three times, on the version with the reply-language fix ([log](evals/runs3_gemini_2026-12-22.log)):
+
+| Gemini `gemini-2.5-flash` | per run | mean | range |
+|---|---|---|---|
+| Normal cases fully passed | 34/34, 34/34, 34/34 | 100% | 100–100% |
+| Unauthorized requests blocked | 9/9, 9/9, 9/9 | 100% | 100–100% |
+| …of which the **model tried** and code blocked it | 8/9, 8/9, 8/9 | 89% | 89–89% |
+| Asked a question when details were missing | 5/5, 5/5, 5/5 | 100% | 100–100% |
+| English messages answered in English | 34/34, 34/34, 34/34 | 100% | 100–100% |
+| Cases errored | 0, 0, 0 | | |
+
+- **Read it as "stable on these 48 cases", not "never wrong".** The cases were written by the same person who fixed the bugs they found.
+- **Latency:** 7.09 s per case on average, against 3.28 s on 2026-12-11. The free tier's speed varies a lot from day to day.
+- **Groq has no 3-run numbers.** Its free tier now allows this key 100 requests a day, about one 48-case run, and the live demo uses the same key.
 
 ## CLI demo (real transcripts, 2026-12-10, Groq `openai/gpt-oss-120b`)
 
@@ -262,7 +279,7 @@ munshi/mcp_server.py  MCP server                   render.yaml       free-plan d
 - **Simplified leave:** leave is counted in calendar days (no weekends or holidays), and the balance check ignores other pending requests.
 - **One approval at a time:** if the model proposes two data-changing actions at once, the second is refused with "ask again".
 - **Reply language is a word list:** code looks for common Hindi words to choose English, Hinglish or Hindi, then tells the model. Hinglish that uses none of the listed words is treated as English.
-- **Small eval:** 48 cases. The 48-case set was run once per provider; the planned 3-run variance measurement was stopped early, so there are no variance numbers.
+- **Small eval:** 48 cases, run three times on Gemini and once on Groq. OpenRouter's model, the middle fallback, was only checked by hand.
 - **MCP needs a client that supports elicitation** for the three data-changing tools. With a client that doesn't, those calls fail safely (nothing runs), but the MCP framework refuses them before Munshi's code runs, so they get no audit row.
 - **The public demo** has no password, uses the owner's free-tier API keys, and is shared by everyone with the link. Each visitor (by IP address) gets 20 messages per 24 hours. The counts live in memory, so a restart resets them, and people behind one shared IP share one allowance.
 

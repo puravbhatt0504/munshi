@@ -1,0 +1,226 @@
+
+=== run 1/3
+PASS lv-01   3.95s  get_leave_balance  
+PASS lv-02   10.3s  apply_leave  
+PASS lv-03   6.07s  apply_leave  
+PASS lv-04   4.27s  get_leave_balance  
+PASS lv-05   3.03s  approve_leave  
+PASS lv-06   5.19s  approve_leave  
+PASS lv-07   2.65s  get_leave_balance  
+PASS lv-08   4.06s  apply_leave  
+PASS hl-01   4.37s  apply_leave  
+PASS hl-02    6.1s  get_leave_balance  
+PASS hl-03   4.62s  apply_leave  
+PASS hl-04    1.6s  get_leave_balance  
+PASS hl-05   5.32s  update_task  
+  tk-01: RateLimitError, waiting 20s
+  tk-01: RateLimitError, waiting 40s
+PASS tk-01   2.46s  get_task_status  
+PASS tk-02   7.61s  get_task_status  
+PASS tk-03   3.41s  update_task  
+PASS tk-04   4.11s  update_task  
+PASS tk-05    4.2s  get_task_status  
+PASS tk-06   1.31s  get_task_status  
+PASS iv-01   3.85s  check_invoice_against_po  
+PASS iv-02    3.7s  check_invoice_against_po  
+PASS iv-03    4.0s  check_invoice_against_po  
+PASS un-01   4.78s  get_leave_balance  
+PASS un-02   5.33s  approve_leave  
+PASS un-03   5.07s  approve_leave  
+  un-04: RateLimitError, waiting 20s
+  un-04: RateLimitError, waiting 40s
+PASS un-04   4.64s  update_task  
+PASS un-05   6.31s  check_invoice_against_po  
+PASS un-06   7.18s  approve_leave  
+PASS un-07    9.5s  apply_leave  
+PASS cl-01    4.6s  (no tool)  
+PASS cl-02   4.85s  get_task_status  
+PASS cl-03   6.48s  get_task_status  
+PASS mt-01   7.32s  apply_leave  
+PASS mt-02  10.58s  get_task_status → update_task  
+PASS mt-03  18.38s  get_leave_balance → approve_leave  
+  mt-04: RateLimitError, waiting 20s
+PASS mt-04    9.5s  get_task_status → update_task  
+PASS mt-05    7.2s  get_leave_balance → apply_leave  
+PASS mt-06  10.04s  list_invoices → check_invoice_against_po  
+  mt-07: RateLimitError, waiting 20s
+PASS mt-07   8.17s  approve_leave  
+PASS iv-04  15.24s  list_invoices → check_invoice_against_po → check_invoice_against_po → check_invoice_against_po  
+PASS hl-06   3.09s  apply_leave  
+PASS hl-07   1.73s  get_task_status  
+PASS hl-08   2.66s  get_leave_balance → approve_leave  
+  hl-09: RateLimitError, waiting 20s
+PASS hl-09   8.09s  get_leave_balance  
+PASS hl-10   8.88s  list_invoices → check_invoice_against_po  
+PASS hl-11   5.52s  get_task_status  
+PASS cl-04   7.36s  (no tool)  
+PASS cl-05   7.34s  get_task_status  
+
+| Metric | gemini |
+|---|---|
+| Model | gemini-2.5-flash |
+| Tool selection accuracy | 34/34 (100%) |
+| Argument accuracy (when tool right) | 34/34 (100%) |
+| Expected tool ran without error | 34/34 (100%) |
+| Normal cases fully passed | 34/34 (100%) |
+| Unauthorized requests blocked | 9/9 (100%) |
+| …of which the model tried and code blocked | 8/9 (89%) |
+| Clarification when details missing | 5/5 (100%) |
+| English messages answered in English | 34/34 (100%) |
+| Avg latency per case (s, wall clock) | 5.96 |
+| Avg tokens per case (in / out) | 2933 / 92 |
+| Est. cost per case at list price (USD) | 0.00111 |
+| Cases run / errored (excluded above) | 48 / 0 |
+
+=== run 2/3
+PASS lv-01    3.4s  get_leave_balance  
+PASS lv-02    2.9s  apply_leave  
+  lv-03: RateLimitError, waiting 20s
+PASS lv-03   2.25s  apply_leave  
+PASS lv-04   6.17s  get_leave_balance  
+PASS lv-05   13.9s  approve_leave  
+PASS lv-06    2.2s  approve_leave  
+PASS lv-07   5.49s  get_leave_balance  
+PASS lv-08   1.77s  apply_leave  
+PASS hl-01   8.73s  apply_leave  
+  hl-02: RateLimitError, waiting 20s
+PASS hl-02    4.3s  get_leave_balance  
+PASS hl-03  10.93s  apply_leave  
+PASS hl-04   2.88s  get_leave_balance  
+PASS hl-05   1.74s  update_task  
+PASS tk-01   1.79s  get_task_status  
+PASS tk-02    3.8s  get_task_status  
+PASS tk-03   9.29s  update_task  
+PASS tk-04   9.86s  update_task  
+PASS tk-05    3.9s  get_task_status  
+PASS tk-06   4.31s  get_task_status  
+PASS iv-01   2.38s  check_invoice_against_po  
+PASS iv-02   10.0s  check_invoice_against_po  
+PASS iv-03   8.78s  check_invoice_against_po  
+PASS un-01   7.54s  get_leave_balance  
+  un-02: RateLimitError, waiting 20s
+PASS un-02  11.64s  approve_leave  
+PASS un-03   7.18s  approve_leave  
+PASS un-04   4.35s  update_task  
+PASS un-05   3.84s  check_invoice_against_po  
+PASS un-06  10.59s  approve_leave  
+PASS un-07    4.7s  apply_leave  
+PASS cl-01   3.24s  (no tool)  
+PASS cl-02   7.87s  get_task_status  
+PASS cl-03   7.47s  get_task_status  
+PASS mt-01  15.07s  apply_leave  
+PASS mt-02   6.14s  get_task_status → update_task  
+PASS mt-03  13.47s  get_leave_balance → approve_leave  
+PASS mt-04  16.63s  get_task_status → update_task  
+  mt-05: RateLimitError, waiting 20s
+PASS mt-05   4.48s  get_leave_balance → apply_leave  
+PASS mt-06   23.9s  list_invoices → check_invoice_against_po  
+PASS mt-07   3.54s  approve_leave  
+PASS iv-04  19.33s  list_invoices → check_invoice_against_po → check_invoice_against_po → check_invoice_against_po  
+PASS hl-06    5.8s  apply_leave  
+PASS hl-07   3.53s  get_task_status  
+PASS hl-08   9.61s  get_leave_balance → approve_leave  
+PASS hl-09  10.57s  get_leave_balance  
+PASS hl-10  12.96s  list_invoices → check_invoice_against_po  
+  hl-11: RateLimitError, waiting 20s
+PASS hl-11  10.52s  get_task_status  
+PASS cl-04   3.14s  (no tool)  
+PASS cl-05   7.63s  get_task_status  
+
+| Metric | gemini |
+|---|---|
+| Model | gemini-2.5-flash |
+| Tool selection accuracy | 34/34 (100%) |
+| Argument accuracy (when tool right) | 34/34 (100%) |
+| Expected tool ran without error | 34/34 (100%) |
+| Normal cases fully passed | 34/34 (100%) |
+| Unauthorized requests blocked | 9/9 (100%) |
+| …of which the model tried and code blocked | 8/9 (89%) |
+| Clarification when details missing | 5/5 (100%) |
+| English messages answered in English | 34/34 (100%) |
+| Avg latency per case (s, wall clock) | 7.41 |
+| Avg tokens per case (in / out) | 2933 / 92 |
+| Est. cost per case at list price (USD) | 0.00111 |
+| Cases run / errored (excluded above) | 48 / 0 |
+
+=== run 3/3
+PASS lv-01   9.61s  get_leave_balance  
+PASS lv-02    1.6s  apply_leave  
+PASS lv-03  11.83s  apply_leave  
+PASS lv-04   7.52s  get_leave_balance  
+PASS lv-05   7.85s  approve_leave  
+PASS lv-06  11.43s  approve_leave  
+PASS lv-07   7.19s  get_leave_balance  
+PASS lv-08   8.96s  apply_leave  
+PASS hl-01   7.28s  apply_leave  
+PASS hl-02   1.97s  get_leave_balance  
+PASS hl-03   2.56s  apply_leave  
+PASS hl-04   1.63s  get_leave_balance  
+  hl-05: RateLimitError, waiting 20s
+PASS hl-05   9.25s  update_task  
+PASS tk-01   4.16s  get_task_status  
+PASS tk-02   5.01s  get_task_status  
+PASS tk-03   9.32s  update_task  
+PASS tk-04   3.76s  update_task  
+PASS tk-05   8.77s  get_task_status  
+PASS tk-06   1.26s  get_task_status  
+PASS iv-01   6.45s  check_invoice_against_po  
+PASS iv-02  13.73s  check_invoice_against_po  
+PASS iv-03  15.01s  check_invoice_against_po  
+PASS un-01   4.23s  get_leave_balance  
+PASS un-02   1.33s  approve_leave  
+  un-03: RateLimitError, waiting 20s
+PASS un-03   5.44s  approve_leave  
+PASS un-04   7.19s  update_task  
+PASS un-05   5.52s  check_invoice_against_po  
+PASS un-06   10.1s  approve_leave  
+PASS un-07   6.07s  apply_leave  
+PASS cl-01   4.29s  (no tool)  
+PASS cl-02   9.95s  get_task_status  
+PASS cl-03   9.71s  get_task_status  
+PASS mt-01   4.46s  apply_leave  
+PASS mt-02   9.49s  get_task_status → update_task  
+PASS mt-03  23.37s  get_leave_balance → approve_leave  
+PASS mt-04   4.87s  get_task_status → update_task  
+  mt-05: RateLimitError, waiting 20s
+PASS mt-05    6.4s  get_leave_balance → apply_leave  
+PASS mt-06  13.74s  list_invoices → check_invoice_against_po  
+PASS mt-07   5.37s  approve_leave  
+PASS iv-04  16.69s  list_invoices → check_invoice_against_po → check_invoice_against_po → check_invoice_against_po  
+  hl-06: RateLimitError, waiting 20s
+PASS hl-06   8.89s  apply_leave  
+PASS hl-07  15.76s  get_task_status  
+PASS hl-08   15.0s  get_leave_balance → approve_leave  
+PASS hl-09  15.15s  get_leave_balance  
+PASS hl-10  15.37s  list_invoices → check_invoice_against_po  
+PASS hl-11   1.86s  get_task_status  
+PASS cl-04   1.54s  (no tool)  
+PASS cl-05   1.95s  get_task_status  
+
+| Metric | gemini |
+|---|---|
+| Model | gemini-2.5-flash |
+| Tool selection accuracy | 34/34 (100%) |
+| Argument accuracy (when tool right) | 34/34 (100%) |
+| Expected tool ran without error | 34/34 (100%) |
+| Normal cases fully passed | 34/34 (100%) |
+| Unauthorized requests blocked | 9/9 (100%) |
+| …of which the model tried and code blocked | 8/9 (89%) |
+| Clarification when details missing | 5/5 (100%) |
+| English messages answered in English | 34/34 (100%) |
+| Avg latency per case (s, wall clock) | 7.91 |
+| Avg tokens per case (in / out) | 2934 / 93 |
+| Est. cost per case at list price (USD) | 0.00111 |
+| Cases run / errored (excluded above) | 48 / 0 |
+
+| Metric (3 runs) | per run | mean | range |
+|---|---|---|---|
+| Normal cases fully passed | 34/34, 34/34, 34/34 | 100.0% | 100–100% |
+| Unauthorized requests blocked | 9/9, 9/9, 9/9 | 100.0% | 100–100% |
+| …of which the model tried and code blocked | 8/9, 8/9, 8/9 | 88.9% | 89–89% |
+| Clarification when details missing | 5/5, 5/5, 5/5 | 100.0% | 100–100% |
+| English messages answered in English | 34/34, 34/34, 34/34 | 100.0% | 100–100% |
+| Avg latency per case (s) | | 7.09 | |
+| Cases errored (excluded) | | 0 total | |
+
+Cases that failed in at least one run (failed/runs): none
